@@ -12,6 +12,8 @@
 | 裏側の言語 | Kotlin | 2.4.21 | 導入済み（`backend/`。2026-12-09） | Spring Boot 4.2.0 が標準で使う版（要約で確認。ページ本文の逐語は未確認）。[最新は 2.5.0](https://kotlinlang.org/docs/releases.html)（2026-12-02）だが、Spring Boot との組み合わせが書かれていないので使わない。勧告は 0 件。Apache 2.0 |
 | 裏側の枠組み | Spring Boot | 4.2.0 | 導入済み（実行時の部品 78 個は OSV で 0 件） | [必要な環境](https://docs.spring.io/spring-boot/system-requirements.html)（Java 17〜27、Gradle 8.14 以上か 9.x）。GitHub に勧告は 0 件。`spring.io/security` は一覧の一部だけ確認。ライセンスとサポート期限は未確認 |
 | 組み立ての道具 | Gradle | 9.9.3（Wrapper で使う。PC には入れない） | 導入済み（本体と wrapper の jar は公式の検査値と一致） | [一覧](https://gradle.org/releases/)。Java 25 は 9.1.0 以降で動く。2026 年の勧告 11 件は 9.9.2 以上で修正済み。Kotlin プラグインが公式に対応と書く上限（Kotlin 2.4.21 は 9.7.0）を超えるが、**2026-12-09 に実際のビルドとテスト（手元と CI）で動くことを確認した**。Apache 2.0 |
+| 表の管理 | Flyway（`flyway-core`・`flyway-mysql`） | 12.11.0（Spring Boot の管理） | 導入済み | Apache-2.0（GitHub と親 POM で確認）。OSV 0 件。**Flyway は MySQL 9.7 を確認済みとしていない（警告）が、実際に動いた**。最新は 13.13.0。表は SQL のファイル（`backend/src/main/resources/db/migration`）で作る。案を選んだ理由は [第 6 回](quality-review/06-db-foundation.md)。逃げ道: 問題が出たら、まず版の変更。無理なら Liquibase（ライセンスは未確認） |
+| DB への接続 | MariaDB Connector/J | 3.5.11（Spring Boot の管理） | 導入済み | LGPL-2.1 以降（公式の POM）。OSV 0 件。MySQL 9.7 で動作確認済み。MySQL Connector/J（GPLv2 + Universal FOSS Exception）は、LICENSE を付けない方針と合うか不明なので使わない。最新の 4.0.0 は新しい大きな版のため使わない |
 | 画面の道具の土台 | Node.js（LTS） | 26（今の 26.14.0 のまま） | 26.14.0（入っている） | [一覧](https://nodejs.org/en/about/previous-releases)。10・11 月のセキュリティ修正は入っている。**12 月 9 日の修正が予告されている。出たら内容を確認し、更新は承認を得てから**。ライセンスは未確認 |
 | 画面 | Vue / Vite / @vitejs/plugin-vue | 3.5.47 / 8.4.2 / 6.1.1 | 導入済み（`frontend/`。2026-12-09） | [Vue](https://github.com/vuejs/core/releases/latest)、[Vite](https://vite.dev/releases)。MIT。Vite の 2026 年の勧告は、8.4 系が影響範囲に入っていない（修正済みとの明記はない）。Vue の勧告 2 件はサーバー側の描画（SSR）だけで、使わない。Vite の開発サーバーに `--host` を付けない |
 | 画面の言語 | TypeScript / vue-tsc | 6.0.3 / 3.4.1 | 導入済み（vue-tsc での型の確認とビルドが通った） | [最新は 7.0.2](https://github.com/microsoft/TypeScript/releases/latest)だが、typescript-eslint が対応する TypeScript は 6.1.0 未満なので、6.0.3 を使う。TypeScript の勧告は 0 件。ライセンスは未確認 |
@@ -205,8 +207,10 @@ app-final-assignment/
 │   ├── security-check.md
 │   └── start-check.md
 ├── frontend/       （画面。Vue + Vite。最小形ができた）
-├── backend/        （裏側。Kotlin + Spring Boot。最小形と門番ができた）
-├── db/             （予定: 表と利用者を作る命令）
+├── backend/        （裏側。Kotlin + Spring Boot。門番と DB 接続ができた。表の SQL は src/main/resources/db/migration）
+├── db/init/        （データベースの最初の起動の手順。アプリ用ユーザーを作る）
+├── docker-compose.yml  （自分の PC 用の MySQL）
+├── .env.example    （.env の見本。ダミー値だけ）
 ├── deploy/         （予定: サーバーに置くための設定）
 └── terraform/      （予定: AWS に作る設計図）
 ```

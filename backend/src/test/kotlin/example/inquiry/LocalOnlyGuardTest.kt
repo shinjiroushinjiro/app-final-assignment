@@ -16,8 +16,18 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import org.springframework.web.context.WebApplicationContext
 import kotlin.test.assertEquals
 
-/** アプリ全体を起動した形で、門番と設定が効いているかを確かめる。 */
-@SpringBootTest
+/**
+ * アプリ全体を起動した形で、門番と設定が効いているかを確かめる。
+ * 門番は DB を使わないので、この試験では DB への接続と Flyway を切る
+ * （CI には DB も .env も無いため。DB の確認は別の試験で行う）。
+ */
+@SpringBootTest(
+    properties = [
+        "spring.flyway.enabled=false",
+        "MYSQL_APP_USER=test",
+        "MYSQL_APP_PASSWORD=test",
+    ],
+)
 class LocalOnlyGuardTest {
     @Autowired
     lateinit var context: WebApplicationContext
