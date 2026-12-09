@@ -31,3 +31,26 @@ jobs:
             exit 1
           fi
           echo "追跡してはいけないファイルは見つかりませんでした。"
+
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: リポジトリを取り出す
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # GitHub 公式の部品。識別番号（SHA）で固定する。
+      - name: Java 25 を用意する
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      # Gradle は wrapper が、検査値（distributionSha256Sum）を確かめてから使う。
+      - name: ビルドとテスト（警告はエラー扱い）
+        run: ./gradlew build --no-daemon --console=plain
