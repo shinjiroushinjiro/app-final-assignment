@@ -18,3 +18,12 @@
 | S3 | した | 公開。GitHub で `public` と確認した |
 | S4 | していない | `CLAUDE.md` を足した後の、ひな形と `security.md` との 1 行ずつの照らし直しはしていない |
 | S5 | 一部した | `self-check.md`・`progress.md`・`requirements.md` は読んだ。`workflow.md` と `security.md` は読んでいない |
+
+## 2026-12-09 の 3 回目（画面 3-1 の後。Playwright の話の途中）
+| 番号 | 結果 | メモ |
+|---|---|---|
+| S1 | 一部した | `mistake-memo.md` は、表の形と末尾を読み、行を足した。全体は読み直していない。`review-feedback.md` は、この回では読んでいない |
+| S2 | していない | `next-app-start.md` は、新しいアプリではないので読んでいない |
+| S3 | した | 公開のまま。ユーザーが、学習が終わったら非公開にすると決めた（変える時は説明して承認を得る） |
+| S4 | していない | 今日 `CLAUDE.md` に 2 行足したが、ひな形と `security.md` への 1 行ずつの照らし直しはしていない |
+| S5 | 一部した | `quality.md`・`self-check.md` の該当行を読んだ。`workflow.md`・`security.md` は読んでいない |

@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, fetchInquiries, MESSAGE_FAILED, MESSAGE_UNREACHABLE, registerInquiry } from './api'
+import {
+  ApiError, fetchInquiries, MESSAGE_FAILED, MESSAGE_UNCERTAIN, MESSAGE_UNREACHABLE, registerInquiry, UncertainError,
+} from './api'
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -71,10 +73,18 @@ describe('登録する', () => {
     }
   })
 
-  it('通信に失敗したら、つながらないと言う。内部の情報を出さない', async () => {
+  it('返事が来なかった（打ち切り・通信切れ）時は、保存できたか分からないと言う。内部の情報を出さない', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('boom: internal')))
     const error = await registerInquiry({ name: '', phone: '09000000000' }).catch((e: unknown) => e)
-    expect((error as Error).message).toBe(MESSAGE_UNREACHABLE)
+    expect(error).toBeInstanceOf(UncertainError)
+    expect((error as Error).message).toBe(MESSAGE_UNCERTAIN)
     expect((error as Error).message).not.toContain('boom')
+  })
+
+  it('一覧を読む時の通信切れは、「つながりません」のまま（保存の話ではない）', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('boom')))
+    const error = await fetchInquiries().catch((e: unknown) => e)
+    expect(error).not.toBeInstanceOf(UncertainError)
+    expect((error as Error).message).toBe(MESSAGE_UNREACHABLE)
   })
 })

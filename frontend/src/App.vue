@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { ApiError, fetchInquiries, MESSAGE_FAILED, type Inquiry } from './api'
+import { nextTick, onMounted, ref } from 'vue'
+import { ApiError, fetchInquiries, MESSAGE_FAILED, MESSAGE_UNCERTAIN, type Inquiry } from './api'
 import InquiryForm from './InquiryForm.vue'
 import InquiryList from './InquiryList.vue'
 
@@ -8,6 +8,19 @@ const items = ref<Inquiry[]>([])
 const loading = ref(true)
 const listError = ref('')
 const formOpen = ref(false)
+const notice = ref('') // 保存できたか分からない時の知らせ
+const openButton = ref<HTMLButtonElement | null>(null)
+
+/** 入力欄を閉じて、カーソルを「＋ 登録」に戻す（キーボードで続けて操作できる）。 */
+function closeForm() {
+  formOpen.value = false
+  void nextTick(() => openButton.value?.focus())
+}
+
+function openForm() {
+  notice.value = ''
+  formOpen.value = true
+}
 
 async function load() {
   loading.value = true
@@ -28,7 +41,14 @@ onMounted(load)
 function onSaved(inquiry: Inquiry) {
   items.value = [inquiry, ...items.value]
   listError.value = ''
-  formOpen.value = false
+  closeForm()
+}
+
+/** 返事が来なかった。保存されたかもしれないので、閉じて、一覧を読み直して確かめてもらう。 */
+async function onUncertain() {
+  notice.value = MESSAGE_UNCERTAIN
+  closeForm()
+  await load()
 }
 </script>
 
@@ -57,19 +77,30 @@ function onSaved(inquiry: Inquiry) {
       <div class="actions">
         <button
           v-if="!formOpen"
+          ref="openButton"
           type="button"
           class="primary"
           data-testid="open-form"
-          @click="formOpen = true"
+          @click="openForm"
         >
           ＋ 登録
         </button>
       </div>
 
+      <p
+        v-if="notice"
+        class="notice"
+        role="status"
+        data-testid="notice"
+      >
+        {{ notice }}
+      </p>
+
       <InquiryForm
         v-if="formOpen"
         @saved="onSaved"
-        @cancel="formOpen = false"
+        @cancel="closeForm"
+        @uncertain="onUncertain"
       />
 
       <InquiryList
@@ -87,4 +118,5 @@ function onSaved(inquiry: Inquiry) {
 .brand svg { width: 34px; height: 34px; flex: none; }
 .brand h1 { margin: 0; font-size: 1.15em; }
 .actions { display: flex; justify-content: flex-end; min-height: 42px; }
+.notice { margin: 10px 0; padding: 10px 14px; border: 1px solid var(--button-line); border-radius: 12px; background: var(--hold); font-weight: bold; }
 </style>

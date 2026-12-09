@@ -15,7 +15,14 @@ export interface Inquiry {
 /** 画面にそのまま出してよい、短い日本語の文を持つ失敗。 */
 export class ApiError extends Error {}
 
+/**
+ * 登録の返事が来なかった（打ち切り・通信切れ）。裏側は保存したかもしれない。
+ * 押し直すと二重になるので、画面は「一覧を確かめてください」と案内する。
+ */
+export class UncertainError extends ApiError {}
+
 const TIMEOUT_MS = 5000
+export const MESSAGE_UNCERTAIN = '保存できたか分かりません。下の一覧を確かめてください。'
 export const MESSAGE_UNREACHABLE = 'つながりません。裏側が起動しているか、確かめてください。'
 export const MESSAGE_FAILED = 'うまくいきませんでした。もう一度お試しください。'
 const MESSAGE_MAX = 200
@@ -40,7 +47,8 @@ async function call(path: string, init: RequestInit): Promise<Response> {
     // 裏側が応答しない時は、5 秒で打ち切る（待ち続けないように）
     response = await fetch(path, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) })
   } catch {
-    throw new ApiError(MESSAGE_UNREACHABLE)
+    // 書き込みは、送った後で切れた可能性がある（保存されたか分からない）。読む操作は、そうではない
+    throw init.method === 'POST' ? new UncertainError(MESSAGE_UNCERTAIN) : new ApiError(MESSAGE_UNREACHABLE)
   }
   if (response.ok) return response
   const detail = response.status === 400 || response.status === 503 ? await messageFrom(response) : null
