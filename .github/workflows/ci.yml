@@ -34,7 +34,7 @@ jobs:
 
   backend:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: backend
@@ -51,9 +51,27 @@ jobs:
           distribution: temurin
           java-version: '25'
 
+      # DB を使う試験のために、手元と同じ docker-compose.yml で MySQL を起動する。
+      # パスワードは、この実行のためだけの乱数（保存しない。画面のログでは伏せる。Git には入らない）。
+      # .env と .env.db-admin を、リポジトリの直下に作る（手元と同じ場所・同じ変数名）。
+      - name: 試験用の MySQL を起動する
+        working-directory: .
+        run: |
+          set -eu
+          root=$(openssl rand -hex 24)
+          migrator=$(openssl rand -hex 24)
+          app=$(openssl rand -hex 24)
+          echo "::add-mask::$root"
+          echo "::add-mask::$migrator"
+          echo "::add-mask::$app"
+          printf 'MYSQL_ROOT_PASSWORD=%s\n' "$root" > .env.db-admin
+          printf 'MYSQL_DATABASE=inquiry\nMYSQL_USER=inquiry_migrator\nMYSQL_PASSWORD=%s\nMYSQL_APP_USER=inquiry_app\nMYSQL_APP_PASSWORD=%s\n' "$migrator" "$app" > .env
+          docker compose up -d --wait --wait-timeout 120
+
       # Gradle は wrapper が、検査値（distributionSha256Sum）を確かめてから使う。
+      # build は通常の試験、dbTest は DB を使う試験（試験用のデータベースだけを使う）。
       - name: ビルドとテスト（警告はエラー扱い）
-        run: ./gradlew build --no-daemon --console=plain
+        run: ./gradlew build dbTest --no-daemon --console=plain
 
   frontend:
     runs-on: ubuntu-24.04
