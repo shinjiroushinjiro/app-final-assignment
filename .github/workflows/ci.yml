@@ -1,0 +1,33 @@
+name: CI
+
+# PR を出した時と、main に入った時に動く。
+# pull_request_target は使わない（外部の PR に強い権限を渡さないため）。
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# 権限は、リポジトリを読むだけ。秘密の値は使わない。
+permissions:
+  contents: read
+
+jobs:
+  tracked-files:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # GitHub 公式の部品。版の名前ではなく、識別番号（SHA）で固定する。
+      - name: リポジトリを取り出す
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: 追跡してはいけないファイルが無いか確かめる
+        run: |
+          found=$(git ls-files | grep -E '(^|/)\.env(\..*)?$|\.tfstate(\..*)?$|\.tfvars(\.json)?$|\.pem$|\.key$|(^|/)id_(rsa|ed25519)$' | grep -v -E '(^|/)\.env\.example$' || true)
+          if [ -n "$found" ]; then
+            echo "追跡してはいけないファイルがあります:"
+            echo "$found"
+            exit 1
+          fi
+          echo "追跡してはいけないファイルは見つかりませんでした。"
