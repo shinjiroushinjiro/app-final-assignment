@@ -45,3 +45,23 @@ kotlin {
 tasks.withType<Test> {
     useJUnitPlatform()
 }
+
+// 通常の test は、DB を使う試験（印 "db"）を飛ばす。DB が無くても、build が通るように。
+tasks.test {
+    useJUnitPlatform {
+        excludeTags("db")
+    }
+}
+
+// DB を使う試験だけを動かす。先に、MySQL（docker compose up -d）が要る。
+// 試験用のデータベース（<名前>_test）にだけ触る。
+tasks.register<Test>("dbTest") {
+    description = "DB（MySQL）を使う試験を動かす"
+    group = "verification"
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    useJUnitPlatform {
+        includeTags("db")
+    }
+    shouldRunAfter(tasks.test)
+}
