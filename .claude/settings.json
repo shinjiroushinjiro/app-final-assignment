@@ -15,12 +15,15 @@
       "PowerShell(rmdir *)",
       "PowerShell(rd *)",
       "PowerShell(git rm *)",
-      "PowerShell(git clean *)"
+      "PowerShell(git clean *)",
+      "Bash(gh issue delete*)",
+      "PowerShell(gh issue delete*)"
     ],
     "deny": [
       "Read(**/.env)",
       "Read(**/.env.local)",
       "Read(**/.env.*.local)",
+      "Read(**/.env.db-admin)",
       "Bash(git push origin main*)",
       "Bash(git push origin HEAD:main*)",
       "Bash(git push --force*)",
@@ -32,7 +35,9 @@
       "PowerShell(git push --force*)",
       "PowerShell(git push -f*)",
       "PowerShell(git push * --force*)",
-      "PowerShell(git push * -f *)"
+      "PowerShell(git push * -f *)",
+      "Bash(gh pr merge*)",
+      "PowerShell(gh pr merge*)"
     ]
   },
   "hooks": {
