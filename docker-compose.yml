@@ -1,0 +1,33 @@
+# 自分の PC 用のデータベース（MySQL）。
+# パスワードなどは .env から読む（.env は Git に入れない。変数名は .env.example を見る）。
+# 値が無い時は、起動を断る（コードに初期値を書かない）。
+services:
+  db:
+    image: mysql:9.7.4.1 # タグ latest は別の系列なので使わない
+    container_name: inquiry-db
+    restart: "no"
+    ports:
+      # 自分の PC の中だけで待ち受ける（他の PC からは届かない）
+      - "127.0.0.1:3306:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?.env に MYSQL_ROOT_PASSWORD を書いてください}
+      MYSQL_ROOT_HOST: localhost # 管理者は、入れ物の中からだけ入れる
+      MYSQL_DATABASE: ${MYSQL_DATABASE:?.env に MYSQL_DATABASE を書いてください}
+      MYSQL_USER: ${MYSQL_USER:?.env に MYSQL_USER を書いてください}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?.env に MYSQL_PASSWORD を書いてください}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --local-infile=0 # サーバーから PC のファイルを読み込む機能を使わない
+    volumes:
+      - inquiry-db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  inquiry-db-data:
