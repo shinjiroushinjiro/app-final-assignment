@@ -4,22 +4,22 @@
 > 分からない所は「未定」で大丈夫です。あとで一緒に決めます。
 
 ## 技術スタック
-版は 2026-12-09 に確かめた。**β版・アルファ版は使わず、安定版**を選ぶ。最新である必要はなく、セキュリティに問題が無く、組み合わせが公式の情報で確かめられた版でよい（2026-12-09 にユーザーが決めた）。入れる前に、1 つずつ説明して承認を得る。脆弱性は、入れる前と入れた後の両方で調べる。承認は 2026-12-09（段階 0-1。まだ何も入れていない。Node.js・Java・Docker は元から入っている）。
+版は 2026-12-09 に確かめた。**β版・アルファ版は使わず、安定版**を選ぶ。最新である必要はなく、セキュリティに問題が無く、組み合わせが公式の情報で確かめられた版でよい（2026-12-09 にユーザーが決めた）。入れる前に、1 つずつ説明して承認を得る。脆弱性は、入れる前と入れた後の両方で調べる。承認は 2026-12-09（段階 0-1）。裏側（0-4）と画面側（0-6）は、承認した版で入れた。MySQL（Docker）はまだ。Node.js・Java・Docker は元から入っている。
 
 | 部分 | 使うもの | 使う予定の版 | この PC | 確かめた所と、残る確認 |
 |---|---|---|---|---|
 | 言語の土台 | Java（LTS） | 25 | 25.0.5.1（入っている） | [Corretto](https://aws.amazon.com/corretto/faqs/)。27 は LTS でないので使わない |
-| 裏側の言語 | Kotlin | 2.4.21 | 未導入 | Spring Boot 4.2.0 が標準で使う版（要約で確認。ページ本文の逐語は未確認）。[最新は 2.5.0](https://kotlinlang.org/docs/releases.html)（2026-12-02）だが、Spring Boot との組み合わせが書かれていないので使わない。勧告は 0 件。Apache 2.0 |
-| 裏側の枠組み | Spring Boot | 4.2.0 | 未導入 | [必要な環境](https://docs.spring.io/spring-boot/system-requirements.html)（Java 17〜27、Gradle 8.14 以上か 9.x）。GitHub に勧告は 0 件。`spring.io/security` は一覧の一部だけ確認。ライセンスとサポート期限は未確認 |
-| 組み立ての道具 | Gradle | 9.9.3（Wrapper で使う。PC には入れない） | 未導入 | [一覧](https://gradle.org/releases/)。Java 25 は 9.1.0 以降で動く。2026 年の勧告 11 件は 9.9.2 以上で修正済み。**Kotlin プラグインが公式に対応と書く上限（Kotlin 2.4.21 は 9.7.0）を超える（未確認）。0-4 でビルドとテストで確かめる**。Apache 2.0 |
+| 裏側の言語 | Kotlin | 2.4.21 | 導入済み（`backend/`。2026-12-09） | Spring Boot 4.2.0 が標準で使う版（要約で確認。ページ本文の逐語は未確認）。[最新は 2.5.0](https://kotlinlang.org/docs/releases.html)（2026-12-02）だが、Spring Boot との組み合わせが書かれていないので使わない。勧告は 0 件。Apache 2.0 |
+| 裏側の枠組み | Spring Boot | 4.2.0 | 導入済み（実行時の部品 78 個は OSV で 0 件） | [必要な環境](https://docs.spring.io/spring-boot/system-requirements.html)（Java 17〜27、Gradle 8.14 以上か 9.x）。GitHub に勧告は 0 件。`spring.io/security` は一覧の一部だけ確認。ライセンスとサポート期限は未確認 |
+| 組み立ての道具 | Gradle | 9.9.3（Wrapper で使う。PC には入れない） | 導入済み（本体と wrapper の jar は公式の検査値と一致） | [一覧](https://gradle.org/releases/)。Java 25 は 9.1.0 以降で動く。2026 年の勧告 11 件は 9.9.2 以上で修正済み。Kotlin プラグインが公式に対応と書く上限（Kotlin 2.4.21 は 9.7.0）を超えるが、**2026-12-09 に実際のビルドとテスト（手元と CI）で動くことを確認した**。Apache 2.0 |
 | 画面の道具の土台 | Node.js（LTS） | 26（今の 26.14.0 のまま） | 26.14.0（入っている） | [一覧](https://nodejs.org/en/about/previous-releases)。10・11 月のセキュリティ修正は入っている。**12 月 9 日の修正が予告されている。出たら内容を確認し、更新は承認を得てから**。ライセンスは未確認 |
-| 画面 | Vue / Vite / @vitejs/plugin-vue | 3.5.47 / 8.4.2 / 6.1.1 | 未導入 | [Vue](https://github.com/vuejs/core/releases/latest)、[Vite](https://vite.dev/releases)。MIT。Vite の 2026 年の勧告は、8.4 系が影響範囲に入っていない（修正済みとの明記はない）。Vue の勧告 2 件はサーバー側の描画（SSR）だけで、使わない。Vite の開発サーバーに `--host` を付けない |
-| 画面の言語 | TypeScript / vue-tsc | 6.0.3 / 3.4.1 | 未導入 | [最新は 7.0.2](https://github.com/microsoft/TypeScript/releases/latest)だが、typescript-eslint が対応する TypeScript は 6.1.0 未満なので、6.0.3 を使う。TypeScript の勧告は 0 件。ライセンスは未確認 |
+| 画面 | Vue / Vite / @vitejs/plugin-vue | 3.5.47 / 8.4.2 / 6.1.1 | 導入済み（`frontend/`。2026-12-09） | [Vue](https://github.com/vuejs/core/releases/latest)、[Vite](https://vite.dev/releases)。MIT。Vite の 2026 年の勧告は、8.4 系が影響範囲に入っていない（修正済みとの明記はない）。Vue の勧告 2 件はサーバー側の描画（SSR）だけで、使わない。Vite の開発サーバーに `--host` を付けない |
+| 画面の言語 | TypeScript / vue-tsc | 6.0.3 / 3.4.1 | 導入済み（vue-tsc での型の確認とビルドが通った） | [最新は 7.0.2](https://github.com/microsoft/TypeScript/releases/latest)だが、typescript-eslint が対応する TypeScript は 6.1.0 未満なので、6.0.3 を使う。TypeScript の勧告は 0 件。ライセンスは未確認 |
 | データベース | MySQL（LTS） | 9.7.4.1（自分の PC は Docker の公式イメージ `mysql:9.7.4.1`。`127.0.0.1:3306` だけ） | 未導入（Docker 29.8.1 はある） | [LTS は 8.4 と 9.7](https://dev.mysql.com/doc/refman/en/mysql-releases.html)。[RDS は 9.7.4 まで](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/MySQL.Concepts.VersionMgmt.html)。AWS での版は、AWS を作る時に確かめる。タグ `latest` は別の系列なので使わない。Oracle の四半期ごとの修正の案内は読めず、未確認。ライセンスは未確認。無料プランで使えるかは未確認 |
 | AWS の設計図 | Terraform | 1.17.3 | 1.17.2（更新するかは承認を得てから） | [最新](https://github.com/hashicorp/terraform/releases/latest) |
 | Web サーバー | Nginx | AWS の入れ物にある版 | 使わない | 版は未確認 |
-| 画面の点検・テスト | ESLint / eslint-plugin-vue / typescript-eslint / Vitest / jsdom | 10.16.0 / 10.13.0 / 8.75.0 / 5.1.2 / 31.0.1 | 未導入 | すべて MIT。2026-12-09 に、依存関係の解決と `npm audit` で、組み合わせの矛盾と脆弱性が 0 件と確認（入れる前）。入れた後と CI でも調べる。`@vue/test-utils` は、間接的な部品に脆弱性（中程度）が残るので使わない |
-| 裏側の点検・テスト | Kotlin の警告をエラー扱い、JUnit（Spring Boot の部品） | — | — | detekt（安定版が今回の Kotlin・Gradle に対応しない）と ktlint（保守の変更と新しい勧告）は入れない。JUnit の版は 0-4 で確認 |
+| 画面の点検・テスト | ESLint / eslint-plugin-vue / typescript-eslint / Vitest / jsdom | 10.16.0 / 10.13.0 / 8.75.0 / 5.1.2 / 31.0.1 | 導入済み | すべて MIT。2026-12-09 に、依存関係の解決と `npm audit` で、組み合わせの矛盾と脆弱性が 0 件と確認（入れる前）。**入れた後も `npm audit` で 0 件**（195 個の部品。取得元はすべて公式のレジストリ、全部に検査値あり、インストール時のスクリプトは止めた。持つのは macOS 専用の `fsevents` だけ）。CI でも毎回調べる。`@vue/test-utils` は、間接的な部品に脆弱性（中程度）が残るので使わない |
+| 裏側の点検・テスト | Kotlin の警告をエラー扱い、JUnit（Spring Boot の部品） | — | — | detekt（安定版が今回の Kotlin・Gradle に対応しない）と ktlint（保守の変更と新しい勧告）は入れない。JUnit は 6.1.3（0-4 で確認） |
 
 ## 1. 最初の 5 行メモ
 1. 誰の、どんな困りごとか：
@@ -204,8 +204,8 @@ app-final-assignment/
 │   ├── requirements.md
 │   ├── security-check.md
 │   └── start-check.md
-├── frontend/       （予定: 画面。Vue + Vite）
-├── backend/        （予定: 裏側。Kotlin + Spring Boot）
+├── frontend/       （画面。Vue + Vite。最小形ができた）
+├── backend/        （裏側。Kotlin + Spring Boot。最小形と門番ができた）
 ├── db/             （予定: 表と利用者を作る命令）
 ├── deploy/         （予定: サーバーに置くための設定）
 └── terraform/      （予定: AWS に作る設計図）
