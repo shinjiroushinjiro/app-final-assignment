@@ -40,6 +40,20 @@ describe('裏側の様子の表示', () => {
     expect(status.textContent).not.toContain('boom')
   })
 
+  it('裏側が応答しない時のために、待つ時間に上限をつけて呼ぶ', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response('動いています', { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+    await showApp()
+    const options = fetchMock.mock.calls[0][1] as RequestInit
+    expect(options.signal).toBeInstanceOf(AbortSignal)
+  })
+
+  it('状態の文は、読み上げに知らせる印（role="status"）の中にある', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('動いています', { status: 200 })))
+    const status = await showApp()
+    expect(status.closest('[role="status"]')).not.toBeNull()
+  })
+
   it('裏側の返事に HTML があっても、文字として表示する', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('<img src=x onerror=alert(1)>', { status: 200 })))
     const status = await showApp()
