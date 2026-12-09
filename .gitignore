@@ -1,0 +1,56 @@
+# 公開リポジトリです。ここに書いてあるだけで安全とみなさず、commit の前に毎回確かめる。
+
+# 秘密の情報（パスワード・APIキーなど）を置くファイル
+.env
+.env.*
+!.env.example
+
+# 鍵ファイル
+*.pem
+*.key
+*.p12
+*.jks
+*.ppk
+# SSH の鍵は拡張子が無いことがある（鍵はリポジトリの外に置くのが基本）
+id_rsa*
+id_ed25519*
+*-ed25519
+*-ed25519.pub
+
+# 自分の PC だけの設定（接続先やパスワードが入ることがある）
+application-local.*
+
+# Terraform（AWS の ID や秘密が入ることがある）
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+*.tfplan
+tfplan
+crash.log
+
+# 依存・ビルドの生成物
+node_modules/
+dist/
+build/
+.gradle/
+
+# テストの出力・ログ
+coverage/
+test-results/
+playwright-report/
+*.log
+
+# 公開しないメモ（講義の資料・自分用の覚え書き）
+private/
+
+# 自分の PC だけの Claude Code 設定
+.claude/settings.local.json
+
+# エディタ・OS
+.vscode/
+.cursor/
+.idea/
+.DS_Store
+Thumbs.db
