@@ -54,3 +54,37 @@ jobs:
       # Gradle は wrapper が、検査値（distributionSha256Sum）を確かめてから使う。
       - name: ビルドとテスト（警告はエラー扱い）
         run: ./gradlew build --no-daemon --console=plain
+
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: リポジトリを取り出す
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # GitHub 公式の部品。識別番号（SHA）で固定する。
+      - name: Node.js を用意する
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.14.0'
+
+      # ロックファイルのとおりに入れる。部品のインストール時のスクリプトは動かさない。
+      - name: 部品を入れる
+        run: npm ci --ignore-scripts --no-fund
+
+      - name: 部品の脆弱性を確かめる
+        run: npm audit
+
+      - name: lint（警告もエラー扱い）
+        run: npm run lint
+
+      - name: 試験
+        run: npm test
+
+      - name: 型の確認とビルド
+        run: npm run build
