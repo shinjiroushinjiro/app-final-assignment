@@ -28,7 +28,7 @@
 ## 段階 0 の小段階
 | 小段階 | 中身 | 確認 |
 |---|---|---|
-| 0-1 | 道具の説明と承認（Gradle・Kotlin・Spring Boot・Vue・Vite・TypeScript・MySQL の入れ方・lint）。1 つずつ | 版・ライセンス・既知の脆弱性。PR なし（記録だけ） |
+| 0-1（完了 2026-12-09） | 道具の説明と承認（Gradle・Kotlin・Spring Boot・Vue・Vite・TypeScript・MySQL の入れ方・lint・テスト）。1 つずつ。結果は要件定義書の技術スタックの表 | 版・ライセンス・既知の脆弱性。入れる前に `npm audit` で 0 件を確認。入れた後と CI でも `npm audit` を行う |
 | 0-2 | CI の最小形。空の状態で緑にする | 緑になること。その後、ルールセットに「CI 必須」を足す（承認を得る） |
 | 0-3 | Dependabot と `SECURITY.md` | 設定が GitHub に読まれたか |
 | 0-4 | 裏側の最小形。`127.0.0.1:8080` で「動いています」を返す | ビルド、テスト、`netstat` |
