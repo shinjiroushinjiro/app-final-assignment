@@ -1,0 +1,28 @@
+/* 見本（mock/index.html）の色と形。状態は、色と文字の両方で示す。 */
+:root {
+  --bg: #f8faf5;
+  --head: #e9f2e3;
+  --soft: #f3f8ef;
+  --button-line: #b5cdab;
+  --panel: #ffffff;
+  --text: #333333;
+  --sub: #6b6b6b;
+  --line: #dde7d5;
+  --main: #4f7d52; /* ボタン・選択中（緑。白い文字が読める濃さ） */
+  --hold: #fff0c2; /* 保留 */
+  --consult: #e6dcf5; /* 相談中 */
+  --accept: #d8ebf7; /* 受付中 */
+  --done: #e6e6e6; /* 完了 */
+  --unpaid-text: #a31515;
+  --size: 17px;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font-size: var(--size); font-family: "Yu Gothic UI", "Meiryo", sans-serif; }
+button, input { font: inherit; color: inherit; }
+button { min-height: 42px; padding: 6px 18px; border: 1px solid var(--button-line); border-radius: 999px; background: var(--panel); cursor: pointer; }
+button.primary { background: var(--main); border-color: var(--main); color: #fff; }
+button:disabled { opacity: 0.6; cursor: not-allowed; }
+input { width: 100%; min-height: 42px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 12px; background: #fefffd; }
+:focus-visible { outline: 3px solid var(--main); outline-offset: 2px; }
+.note { color: var(--sub); font-size: 0.85em; }
+.error { color: var(--unpaid-text); font-weight: bold; }

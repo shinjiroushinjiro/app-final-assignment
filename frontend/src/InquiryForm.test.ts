@@ -1,0 +1,185 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import InquiryForm from './InquiryForm.vue'
+import { leave, mount, pick, press, type } from './testing'
+
+const saved = { id: 7, customerName: '花子', phone: '09000000000', status: 'ON_HOLD', receivedAt: '2026-12-09T21:30:00' }
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+
+let current: { unmount: () => void } | undefined
+function open() {
+  const onSaved = vi.fn()
+  const onCancel = vi.fn()
+  const view = mount(InquiryForm, { onSaved, onCancel })
+  current = view
+  const name = pick<HTMLInputElement>(view.element, 'input[name="name"]')
+  const phone = pick<HTMLInputElement>(view.element, 'input[name="phone"]')
+  const submit = () => pick<HTMLButtonElement>(view.element, '[data-testid="submit"]')
+  const cancel = () => pick<HTMLButtonElement>(view.element, '[data-testid="cancel"]')
+  return { view, name, phone, submit, cancel, onSaved, onCancel }
+}
+const settle = () => vi.waitFor(() => undefined, { interval: 1 })
+
+afterEach(() => {
+  current?.unmount()
+  current = undefined
+  vi.unstubAllGlobals()
+  document.body.innerHTML = ''
+})
+
+describe('登録の欄: 入力の動き', () => {
+  it('開くと、最初の欄（お名前）に、カーソルがある', () => {
+    const { name } = open()
+    expect(document.activeElement).toBe(name)
+  })
+
+  it('お名前で Enter を押すと、電話番号に移る。送信はしない', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    const { name, phone } = open()
+    expect(press(name, 'Enter')).toBe(true) // 初期の動き（送信）は止められる
+    expect(document.activeElement).toBe(phone)
+    await settle()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('電話番号（最後の欄）で Enter を押しても、登録されない。ボタンへも移らない', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    const { phone } = open()
+    phone.focus()
+    type(phone, '09000000000')
+    expect(press(phone, 'Enter')).toBe(true)
+    expect(document.activeElement).toBe(phone)
+    await settle()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('漢字の変換を確定する Enter では、動かない', () => {
+    const { name } = open()
+    expect(press(name, 'Enter', true)).toBe(false)
+    expect(document.activeElement).toBe(name)
+  })
+
+  it('ボタンの上の Enter は、そのボタンを押す（止めない）', () => {
+    const { submit } = open()
+    expect(press(submit(), 'Enter')).toBe(false)
+  })
+
+  it('電話番号は、全角で打っても、欄を離れた時に半角に直る', async () => {
+    const { phone } = open()
+    type(phone, '０９０－１２３４－５６７８')
+    leave(phone)
+    await vi.waitFor(() => expect(phone.value).toBe('090-1234-5678'))
+  })
+
+  it('欄の長さの上限を付けている（名前 40・電話番号 20）', () => {
+    const { name, phone } = open()
+    expect(name.maxLength).toBe(40)
+    expect(phone.maxLength).toBe(20)
+  })
+})
+
+describe('登録の欄: 保存', () => {
+  it('保存できたら、返ってきた 1 件を知らせる。送るのは、半角に直した電話番号', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(json(saved, 201))
+    vi.stubGlobal('fetch', fetchMock)
+    const { name, phone, submit, onSaved } = open()
+    type(name, '花子')
+    type(phone, '０９０００００００００００') // 保存の直前にも直す（欄を離れていなくても）
+    submit().click()
+    await vi.waitFor(() => expect(onSaved).toHaveBeenCalledWith(saved))
+    const body = JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string)
+    expect(body).toEqual({ name: '花子', phone: '0900000000000' })
+  })
+
+  it('返事を待つ間は「保存中…」で押せない。連打しても 1 回だけ送る', async () => {
+    let answer!: (r: Response) => void
+    const fetchMock = vi.fn(() => new Promise<Response>((resolve) => { answer = resolve }))
+    vi.stubGlobal('fetch', fetchMock)
+    const { phone, submit, onSaved } = open()
+    type(phone, '09000000000')
+    submit().click()
+    await vi.waitFor(() => expect(submit().disabled).toBe(true))
+    expect(submit().textContent).toContain('保存中')
+    submit().click()
+    submit().click()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    answer(json(saved, 201))
+    await vi.waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
+  })
+
+  it('失敗したら、入力を残したまま、理由を出す。もう一度押せる', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ message: '電話番号の数字は、10〜11 けたで入力してください' }, 400)))
+    const { name, phone, submit, onSaved, view } = open()
+    type(name, '花子')
+    type(phone, '123')
+    submit().click()
+    const error = await vi.waitFor(() => pick<HTMLElement>(view.element, '[data-testid="form-error"]'))
+    expect(error.textContent).toContain('10〜11 けた')
+    expect(error.getAttribute('role')).toBe('alert')
+    expect(name.value).toBe('花子')
+    expect(phone.value).toBe('123')
+    expect(submit().disabled).toBe(false)
+    expect(onSaved).not.toHaveBeenCalled()
+  })
+
+  it('通信に失敗しても、内部の情報は出さず、入力を残す', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('boom: internal')))
+    const { phone, submit, view } = open()
+    type(phone, '09000000000')
+    submit().click()
+    const error = await vi.waitFor(() => pick<HTMLElement>(view.element, '[data-testid="form-error"]'))
+    expect(error.textContent).toContain('つながりません')
+    expect(error.textContent).not.toContain('boom')
+    expect(phone.value).toBe('09000000000')
+  })
+
+  it('次の登録の時、前のエラーは消える', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(json({ message: '電話番号を入力してください' }, 400))
+      .mockResolvedValueOnce(json(saved, 201))
+    vi.stubGlobal('fetch', fetchMock)
+    const { phone, submit, view, onSaved } = open()
+    submit().click()
+    await vi.waitFor(() => pick(view.element, '[data-testid="form-error"]'))
+    type(phone, '09000000000')
+    submit().click()
+    await vi.waitFor(() => expect(onSaved).toHaveBeenCalled())
+    expect(view.element.querySelector('[data-testid="form-error"]')).toBeNull()
+  })
+})
+
+describe('登録の欄: やめる', () => {
+  it('何も打っていなければ、確かめずに閉じる', () => {
+    const { cancel, onCancel } = open()
+    cancel().click()
+    expect(onCancel).toHaveBeenCalledTimes(1)
+  })
+
+  it('書きかけがあれば、消す前に確かめる。続ける、で戻れる', async () => {
+    const { name, cancel, onCancel, view } = open()
+    type(name, '花子')
+    cancel().click()
+    await vi.waitFor(() => pick(view.element, '[role="alertdialog"]'))
+    expect(onCancel).not.toHaveBeenCalled()
+    pick<HTMLButtonElement>(view.element, '[data-testid="keep"]').click()
+    await vi.waitFor(() => expect(view.element.querySelector('[role="alertdialog"]')).toBeNull())
+    expect(name.value).toBe('花子')
+    expect(onCancel).not.toHaveBeenCalled()
+  })
+
+  it('「書きかけを消してやめる」で、閉じる', async () => {
+    const { phone, cancel, onCancel, view } = open()
+    type(phone, '0900')
+    cancel().click()
+    await vi.waitFor(() => pick(view.element, '[data-testid="drop"]'))
+    pick<HTMLButtonElement>(view.element, '[data-testid="drop"]').click()
+    expect(onCancel).toHaveBeenCalledTimes(1)
+  })
+
+  it('「やめる」は、「登録」と別の列（右端）に置く', () => {
+    const { cancel } = open()
+    expect(cancel().classList.contains('cancel')).toBe(true)
+  })
+})
