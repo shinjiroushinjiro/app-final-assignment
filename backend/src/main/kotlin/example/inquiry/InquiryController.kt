@@ -1,0 +1,69 @@
+package example.inquiry
+
+import jakarta.servlet.http.HttpServletRequest
+import org.slf4j.Logger
+import org.slf4j.LoggerFactory
+import org.springframework.context.annotation.Bean
+import org.springframework.dao.DataAccessException
+import org.springframework.context.annotation.Configuration
+import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
+import org.springframework.http.ResponseEntity
+import org.springframework.http.converter.HttpMessageNotReadableException
+import org.springframework.web.bind.annotation.ExceptionHandler
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.bind.annotation.RestControllerAdvice
+import java.time.Clock
+
+/** 画面から呼ばれる窓口。中身の判断は Service に任せ、ここは「受けて、返す」だけ。 */
+@RestController
+@RequestMapping("/api/inquiries")
+class InquiryController(private val service: InquiryService) {
+    @PostMapping(consumes = [MediaType.APPLICATION_JSON_VALUE])
+    fun register(@RequestBody request: InquiryRequest): ResponseEntity<Any> =
+        when (val result = service.register(request)) {
+            is InquiryService.RegisterResult.Registered -> ResponseEntity.status(HttpStatus.CREATED).body(result.inquiry)
+            is InquiryService.RegisterResult.Rejected -> ResponseEntity.badRequest().body(ErrorBody(result.message))
+        }
+
+    @GetMapping
+    fun list(): List<Inquiry> = service.list()
+}
+
+/** 読めない JSON の時の返事。例外の中身（行・列・型の名前など）は返さない。 */
+@RestControllerAdvice
+class ApiErrorHandler {
+    @ExceptionHandler(HttpMessageNotReadableException::class)
+    fun unreadable(): ResponseEntity<ErrorBody> =
+        ResponseEntity.badRequest().body(ErrorBody("送られた内容を読み取れませんでした"))
+
+    /**
+     * DB が使えない時の返事（503）。例外の中身（SQL・接続先など）は、画面には返さず、サーバーの記録にだけ残す。
+     * 書き込み（保存）と読み取り（読み込み）で、画面に出す文を分ける。
+     */
+    @ExceptionHandler(DataAccessException::class)
+    fun databaseUnavailable(e: DataAccessException, request: HttpServletRequest): ResponseEntity<ErrorBody> {
+        log.error("DB が使えません（{} {}）", request.method, request.requestURI, e)
+        val message = if (request.method == "GET") {
+            "いま読み込めません。しばらくしてから、もう一度お試しください"
+        } else {
+            "いま保存できません。しばらくしてから、もう一度お試しください"
+        }
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(ErrorBody(message))
+    }
+
+    private companion object {
+        val log: Logger = LoggerFactory.getLogger(ApiErrorHandler::class.java)
+    }
+}
+
+/** 時計。日本時間に固定する（試験では、決まった時刻の時計に差し替える）。 */
+@Configuration
+class ClockConfig {
+    @Bean
+    fun clock(): Clock = Clock.system(InquiryService.APP_ZONE)
+}
