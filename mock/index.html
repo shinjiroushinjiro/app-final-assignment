@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>見本: 問い合わせ管理（架空の花屋）</title>
+<style>
+/* ===== 色と大きさは、ここだけ直せば全体が変わる ===== */
+:root {
+  --bg: #f8faf5;
+  --head: #e9f2e3;          /* 上の帯 */
+  --soft: #f3f8ef;          /* 開いた内容の背景 */
+  --button-line: #b5cdab;
+  --panel: #ffffff;
+  --text: #333333;
+  --sub: #6b6b6b;
+  --line: #dde7d5;
+  --main: #4f7d52;          /* ボタン・選択中（緑。白い文字が読める濃さ） */
+  --hold: #fff0c2;          /* 保留 */
+  --consult: #e6dcf5;       /* 相談中 */
+  --consult-dark: #6b4fa0;  /* 相談のボタン（選んだ時） */
+  --accept: #d8ebf7;        /* 受付中 */
+  --done: #e6e6e6;          /* 完了 */
+  --unpaid: #fbd5d5;        /* 未払い */
+  --unpaid-text: #a31515;
+  --today: #ffd9a8;         /* 受取日が今日 */
+  --late: #a4470c;          /* 受取日が過ぎた（白い文字） */
+  --size: 17px;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font-size: var(--size); font-family: "Yu Gothic UI", "Meiryo", sans-serif; }
+.wrap { max-width: 1100px; margin: 0 auto; padding: 12px; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { min-height: 42px; padding: 6px 18px; border: 1px solid var(--button-line); border-radius: 999px; background: var(--panel); cursor: pointer; }
+.brand { display: flex; align-items: center; gap: 10px; background: var(--head); border: 1px solid var(--line); border-radius: 18px; padding: 10px 18px; margin-bottom: 12px; font-size: 1.15em; }
+.brand svg { width: 34px; height: 34px; flex: none; }
+button.primary, button[aria-pressed="true"] { background: var(--main); color: #fff; }
+button.danger { border-color: var(--unpaid-text); color: var(--unpaid-text); }
+button.big { min-width: 220px; min-height: 56px; font-size: 1.15em; }
+input, select, textarea { width: 100%; min-height: 42px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 12px; background: #fefffd; }
+input[type="checkbox"] { width: 20px; height: 20px; min-height: 0; vertical-align: middle; }
+.note { color: var(--sub); font-size: 0.85em; }
+.center { display: flex; flex-direction: column; align-items: center; gap: 12px; padding-top: 60px; }
+header, .tabs, .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+header { justify-content: space-between; margin-bottom: 10px; }
+/* 見出し（タブ）と一覧を、1 枚の書類のようにつなげる */
+.tabs { margin: 14px 0 0; gap: 4px; align-items: flex-end; }
+.tabs button { border-radius: 10px 10px 0 0; border-bottom: 0; padding: 6px 18px; }
+#list { border: 3px solid var(--main); border-radius: 0 10px 10px 10px; background: var(--panel); min-height: 80px; }
+.spacer { margin-left: auto; }
+.caption { display: block; margin-bottom: 4px; font-size: 0.85em; color: var(--sub); }
+/* 受取の時刻: 1 つの窓口。押すと、午前 1 列・午後 2 列の一覧が開く */
+.timebox { position: relative; }
+.timeline { display: flex; gap: 6px; }
+.timeline #slotButton, .timeline input { flex: 1; }
+.slots { position: absolute; z-index: 5; top: 100%; right: 0; display: grid; grid-template-columns: 8em 16em; gap: 8px 14px; align-items: start; padding: 12px; background: var(--panel); border: 2px solid var(--main); border-radius: 10px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18); }
+#consultButton { background: var(--consult); border-color: var(--consult-dark); }
+#consultButton[aria-pressed="true"] { background: var(--consult-dark); color: #fff; }
+.slots > div { display: flex; flex-direction: column; gap: 6px; }
+.slots > div.pm { display: grid; grid-template-columns: 1fr 1fr; }
+.pm button:first-child { grid-column: 1 / -1; }
+.slots button:first-child { font-weight: bold; }
+/* 住所は、ひとまとまりと分かるように薄い線で囲む */
+.address { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px 14px; padding: 12px 14px 14px; border: 1px solid var(--button-line); border-radius: 14px; background: var(--soft); }
+.address > .caption { grid-column: 1 / -1; margin: 0; font-weight: bold; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px; margin: 10px 0; }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 14px; }
+label > span { display: block; margin-bottom: 4px; font-size: 0.85em; color: var(--sub); }
+label.check > span { display: inline; margin: 0 0 0 6px; font-size: 1em; color: inherit; }
+.wide { grid-column: 1 / -1; }
+.chips { display: flex; flex-wrap: wrap; gap: 14px; margin: 8px 0; }
+textarea { min-height: 44px; resize: vertical; }
+textarea:focus { min-height: 120px; }
+.error { color: var(--unpaid-text); font-weight: bold; }
+.row { display: grid; grid-template-columns: 8.5em 11em 9.5em 1fr 10.5em 7em; gap: 8px; align-items: center; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: var(--panel); padding: 10px; }
+.head { color: var(--sub); background: transparent; cursor: default; }
+.head span { font-size: 0.85em; }
+.badge { display: inline-block; padding: 2px 10px; border-radius: 6px; font-weight: bold; text-align: center; }
+.s-hold { background: var(--hold); }
+.s-consult { background: var(--consult); }
+.s-accept { background: var(--accept); }
+.s-done { background: var(--done); }
+.s-unpaid, .unpaid { background: var(--unpaid); color: var(--unpaid-text); font-weight: bold; }
+.unpaid { padding: 2px 8px; border-radius: 6px; justify-self: start; }
+.due { display: block; width: max-content; margin-bottom: 2px; padding: 0 8px; border-radius: 6px; font-size: 0.85em; font-weight: bold; }
+.due-today { background: var(--today); }
+.due-late { background: var(--late); color: #fff; }
+.sub { display: block; font-size: 0.8em; color: var(--sub); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.detail { background: var(--soft); padding: 12px; border-bottom: 1px solid var(--line); white-space: pre-wrap; }
+dialog { border: 1px solid var(--line); border-radius: 12px; padding: 20px; max-width: 420px; }
+[hidden] { display: none !important; }
+
+/* スマホの見え方（見るだけ） */
+body.phone .wrap { max-width: 400px; }
+body.phone .head, body.phone .editing { display: none !important; }
+body.phone .row { grid-template-columns: 1fr 1fr; }
+body.phone .pay::before { content: "支払い: "; }  /* 見出しが無いので、何の「まだ」かを添える */
+body.phone .tabs { flex-wrap: nowrap; gap: 2px; }
+body.phone .tabs button { flex: 1; padding: 4px 2px; font-size: 0.78em; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="note">これは見本です。データはすべて架空で、読み込み直すと元に戻ります。</p>
+
+  <section id="login" class="center">
+    <h1>架空フラワー こもれび（架空）</h1>
+    <button id="loginButton" class="primary big">ログイン（見本）</button>
+  </section>
+
+  <section id="who" class="center" hidden>
+    <h2>今使う人を選んでください</h2>
+    <button class="big" data-who="店長">店長</button>
+    <button class="big" data-who="パート">パート</button>
+  </section>
+
+  <main id="app" hidden>
+    <div class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M16 17v13M16 26c-5 0-8-3-9-6 5 0 8 2 9 6z" fill="#9dbf8f" stroke="#7fa573" stroke-width="1.5"/>
+        <path d="M9 5l4 4 3-6 3 6 4-4v6a7 7 0 0 1-14 0z" fill="#f2b8c0"/>
+      </svg>
+      <strong>架空フラワー こもれび</strong><span class="note">（架空の店）</span>
+    </div>
+    <header>
+      <div>担当: <strong id="current"></strong>
+        <button id="switch" class="editing">切り替え</button></div>
+      <div class="actions">
+        <button id="phoneButton" aria-pressed="false">スマホの見え方</button>
+        <button id="newButton" class="primary editing">＋ 登録</button>
+      </div>
+    </header>
+
+    <form id="form" class="panel editing" hidden novalidate autocomplete="off">
+      <div class="grid">
+        <label><span>お名前</span><input name="name" maxlength="40"></label>
+        <label><span>電話番号（必ず）</span><input name="tel" maxlength="20" inputmode="tel"></label>
+        <label><span>用件（花束・アレンジなど）</span><input name="goods" maxlength="100"></label>
+        <label><span>予算（税込）</span><input name="budget" maxlength="20"></label>
+        <label><span>受取日</span><input name="date" type="date"></label>
+        <div class="timebox">
+          <span class="caption">受取の時刻</span>
+          <input type="hidden" name="slot">
+          <div class="timeline">
+            <button type="button" id="slotButton" aria-expanded="false">時刻を選ぶ ▼</button>
+            <input id="timeInput" name="time" type="time" aria-label="受取の時刻（細かく指定）" hidden>
+            <button type="button" id="clockButton" aria-pressed="false" aria-label="細かく指定" title="細かく指定（もう一度押すと取り消し）">時刻指定</button>
+          </div>
+          <div class="slots" id="slotPanel" hidden>
+            <div><button type="button" data-slot="午前中">午前中</button><button type="button" data-slot="9〜10時">9〜10時</button><button type="button" data-slot="10〜11時">10〜11時</button><button type="button" data-slot="11〜12時">11〜12時</button></div>
+            <div class="pm"><button type="button" data-slot="午後中">午後中</button><button type="button" data-slot="13〜14時">13〜14時</button><button type="button" data-slot="14〜15時">14〜15時</button><button type="button" data-slot="15〜16時">15〜16時</button><button type="button" data-slot="16〜17時">16〜17時</button><button type="button" data-slot="17〜18時">17〜18時</button><button type="button" data-slot="18時以降">18時以降</button></div>
+          </div>
+        </div>
+        <label><span>受け取り方</span><select name="way"><option value="">未記入</option><option>来店</option><option>配達</option></select></label>
+        <div id="addressField" class="wide address" hidden>
+          <span class="caption">お届け先</span>
+          <label><span>郵便番号</span><input name="zip" maxlength="8"></label>
+          <label><span>都道府県</span><input name="pref" maxlength="10"></label>
+          <label><span>市区町村と番地</span><input name="city" maxlength="100"></label>
+          <label><span>建物名（なくてもよい）</span><input name="building" maxlength="100"></label>
+        </div>
+        <label><span>支払い方法</span><select name="method"><option value="">未記入</option><option>現金</option><option>QRコード決済</option><option>振込</option></select></label>
+        <label><span>支払い</span><select name="paid"><option value="">まだ</option><option value="yes">済み</option></select></label>
+        <label><span>カードの文面</span><input name="card" maxlength="100"></label>
+        <label class="check"><input type="checkbox" name="noCard"><span>カードなし</span></label>
+        <label><span>受けた日時（空なら登録した時刻）</span><input name="received" type="datetime-local"></label>
+        <label class="wide"><span>メモ（クリックで広がる）</span><textarea name="memo" maxlength="500"></textarea></label>
+        <div class="wide">
+          <label class="check"><input type="checkbox" name="callback"><span>こちらから電話する</span></label>
+          <div id="callbackBox" hidden>
+            <div class="chips" id="chips"></div>
+            <label><span>電話のためのメモ</span><textarea name="callMemo" maxlength="500"></textarea></label>
+          </div>
+        </div>
+      </div>
+      <p id="formError" class="error" role="alert"></p>
+      <div class="actions">
+        <button type="button" id="saveButton" class="primary">登録</button>
+        <button type="button" id="consultButton" aria-pressed="false">相談</button>
+        <button type="button" id="closeButton" class="spacer">やめる</button>
+      </div>
+    </form>
+
+    <nav class="tabs" id="tabs"></nav>
+    <div id="list"></div>
+  </main>
+</div>
+
+<dialog id="confirm">
+  <p><strong id="confirmName"></strong> を削除しますか。</p>
+  <p class="error">戻せません。お客様が注文をやめた時は「注文の取りやめ」を使ってください。</p>
+  <div class="actions">
+    <button id="no" autofocus>やめる</button>
+    <button id="yes" class="danger">削除する</button>
+  </div>
+</dialog>
+
+<dialog id="discard">
+  <p>入力した内容が消えます。やめますか。</p>
+  <div class="actions">
+    <button id="keep" autofocus>入力を続ける</button>
+    <button id="drop" class="danger spacer">消してやめる</button>
+  </div>
+</dialog>
+
+<script>
+const $ =(id) => document.getElementById(id);
+const form = $("form");
+const CHECK_ITEMS = ["用件", "予算", "受取日時", "受け取り方", "支払い", "カード"];
+const LABEL = { hold: "保留", consult: "相談中", accept: "受付中", unpaid: "未払い", done: "完了" };
+const TABS = [["all", "すべて"], ["accept", "受付中"], ["hold", "保留"], ["consult", "相談中"], ["unpaid", "未払い"], ["done", "完了"]];
+
+let tab = "all";
+let openId = null;
+let editId = null;
+let showDone = false;
+let nextId = 1;
+
+function day(offset) {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+function record(values) {
+  return Object.assign({
+    id: nextId++, name: "", tel: "", goods: "", budget: "", date: "", slot: "", time: "", way: "", zip: "", pref: "", city: "", building: "",
+    method: "", paid: "", card: "", noCard: false, memo: "", callback: false, callItems: [], callMemo: "",
+    consult: false, handed: false, done: false, cancelled: false, received: `${day(0)}T10:00`, who: "店長"
+  }, values);
+}
+
+const full = { goods: "花束", budget: "5000円", way: "来店", method: "現金", noCard: true };
+let records = [
+  record({ name: "架空 花子", tel: "000-0000-0001", who: "パート" }),
+  record({ ...full, name: "架空 太郎", tel: "000-0000-0002", date: day(0), slot: "午前中" }),
+  record({ ...full, name: "架空 三郎", tel: "000-0000-0003", goods: "アレンジ", date: day(3), slot: "14〜15時", paid: "yes", memo: "黄色の花を多めに" }),
+  record({ ...full, name: "架空 次郎", tel: "000-0000-0004", date: day(5), slot: "午前中", consult: true, memo: "夕方までに連絡くださいと伝えた" }),
+  record({ ...full, name: "架空 春子", tel: "000-0000-0005", date: day(-1), slot: "13〜14時", callback: true, callItems: ["予算"], callMemo: "予算が変わるかもしれない" }),
+  record({ ...full, name: "架空 夏子", tel: "000-0000-0006", way: "配達", zip: "000-0000", pref: "架空県", city: "架空市見本町1-1", date: day(-1), slot: "細かく指定", time: "17:00", handed: true }),
+  record({ ...full, name: "架空 秋子", tel: "000-0000-0007", date: day(-2), slot: "午後中", paid: "yes", done: true })
+];
+
+// 状態は、入力の中身から自動で決める
+function complete(r) {
+  return Boolean(r.name && r.tel && r.goods && r.budget && r.date && r.slot &&
+    (r.slot !== "細かく指定" || r.time) && r.way && r.method &&
+    (r.way !== "配達" || (r.pref && r.city)) && (r.card || r.noCard));
+}
+function stateOf(r) {
+  if (r.done) return "done";
+  if (r.callback) return "hold";
+  if (r.consult) return "consult";
+  if (!complete(r)) return "hold";
+  return r.handed && !r.paid ? "unpaid" : "accept";
+}
+
+// 受取日が今日・過ぎたもの。渡し終えた「未払い」と、完了は対象にしない
+function dueOf(r) {
+  const state = stateOf(r);
+  if (state === "unpaid" || state === "done" || !r.date) return "";
+  const today = day(0);
+  return r.date < today ? "late" : r.date === today ? "today" : "";
+}
+
+// 並び: 期限切れと今日 → 保留と受付中 → 相談中 → 未払い → 完了。中は受取日順（未記入が上）
+const GROUP = { hold: 0, accept: 0, consult: 1, unpaid: 2, done: 3 };
+const rank = (r) => dueOf(r) ? -1 : GROUP[stateOf(r)];
+function compare(a, b) {
+  return rank(a) - rank(b) ||
+    (a.date + startOf(a)).localeCompare(b.date + startOf(b));
+}
+// 並べ替えに使う、時間帯の始まり
+function startOf(r) {
+  if (r.slot === "細かく指定") return r.time;
+  if (r.slot === "午前中") return "09:00";
+  if (r.slot === "午後中") return "13:00";
+  return r.slot ? `${r.slot.match(/\d+/)[0].padStart(2, "0")}:00` : "";
+}
+
+function el(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+function button(text, onClick, className) {
+  const node = el("button", text, className);
+  node.type = "button";
+  node.addEventListener("click", onClick);
+  return node;
+}
+function dateText(r) {
+  if (!r.date) return "未記入";
+  const [, m, d] = r.date.split("-");
+  return `${Number(m)}/${Number(d)} ${r.slot === "細かく指定" ? r.time : r.slot}`;
+}
+
+function render() {
+  const count = (key) => records.filter((r) => key === "all" ? stateOf(r) !== "done" : stateOf(r) === key).length;
+  $("tabs").replaceChildren(...TABS.map(([key, text]) => {
+    const node = button(`${text} ${count(key)}`, () => { tab = key; openId = null; render(); },
+      key === "unpaid" && count(key) && tab !== key ? "unpaid" : "");
+    node.setAttribute("aria-pressed", String(tab === key));
+    return node;
+  }));
+
+  const head = el("div", undefined, "row head");
+  head.append(...["状態", "名前", "電話番号", "用件", "受取日時", "支払い"].map((t) => el("span", t)));
+  const nodes = [head];
+  let doneHeading = false;
+  for (const r of [...records].sort(compare)) {
+    const state = stateOf(r);
+    if (tab !== "all" && tab !== state) continue;
+    if (tab === "all" && state === "done") {
+      if (!doneHeading) {
+        nodes.push(button(`完了 ${count("done")} 件を${showDone ? "たたむ" : "開く"}`, () => { showDone = !showDone; render(); }));
+        doneHeading = true;
+      }
+      if (!showDone) continue;
+    }
+    nodes.push(rowOf(r, state));
+    if (openId === r.id) nodes.push(detailOf(r, state));
+  }
+  if (nodes.length === 1) nodes.push(el("p", "ここに出るものはありません。", "note"));
+  $("list").replaceChildren(...nodes);
+}
+
+function rowOf(r, state) {
+  const row = button("", () => { openId = openId === r.id ? null : r.id; render(); }, "row");
+  row.setAttribute("aria-expanded", String(openId === r.id));
+  row.title = [r.memo, r.callMemo].filter(Boolean).join("\n");
+  const badge = el("span", r.cancelled ? "取りやめ" : LABEL[state], `badge s-${state}`);
+  const name = el("span", r.name || "名前は未記入");
+  if (r.callback) name.append(el("span", `こちらから電話: ${r.callItems.join("・") || "内容は未選択"}`, "sub"));
+  if (r.consult && !r.done && state !== "consult") name.append(el("span", "相談", "sub"));
+  if (r.memo) name.append(el("span", `メモ: ${r.memo}`, "sub"));
+  // 支払いの列は文字だけ。「未払い」は、左の状態の欄（渡したのに払っていないもの）だけに使う
+  const pay = el("span", r.paid ? "済み" : r.cancelled ? "なし" : "まだ", "pay");
+  const when = el("span");
+  const due = dueOf(r);
+  if (due) when.append(el("span", due === "late" ? "期限切れ" : "今日", `due due-${due}`));
+  when.append(dateText(r));
+  row.append(badge, name, el("span", r.tel), el("span", r.goods || "未記入"), when, pay);
+  return row;
+}
+
+function detailOf(r, state) {
+  const box = el("div", undefined, "detail");
+  const lines = [
+    ["予算（税込）", r.budget], ["受け取り方", r.way], ["届け先", r.way === "配達" ? [r.zip && `〒${r.zip}`, r.pref, r.city, r.building].filter(Boolean).join(" ") : "—"],
+    ["支払い方法", r.method], ["カード", r.noCard ? "なし" : r.card], ["受けた日時", r.received.replace("T", " ")],
+    ["受けた人", r.who], ["メモ", r.memo || "—"], ["電話のメモ", r.callMemo || "—"]
+  ];
+  box.append(el("div", lines.map(([k, v]) => `${k}: ${v || "未記入"}`).join("\n")));
+
+  const actions = el("div", undefined, "actions editing");
+  actions.append(button("編集・書き足し", () => guard(() => openForm(r))));
+  if (!r.done) {
+    if (r.consult && !r.callback) {
+      actions.append(button("完了（相談の返事が済んだ）", () => finish(r), "primary"));
+    } else if (state === "accept" || state === "unpaid") {
+      actions.append(button(r.paid ? "完了" : "完了（未支払い）", () => {
+        if (r.paid) return finish(r);
+        r.handed = true;
+        render();
+      }, "primary"));
+    }
+    actions.append(button("注文の取りやめ", () => { r.cancelled = true; finish(r); }, "spacer"));
+    actions.append(button("記録を削除", () => askDelete(r), "danger"));
+  } else {
+    actions.append(button("完了を取り消す", () => { r.done = false; r.cancelled = false; render(); }));
+    actions.append(button("記録を削除", () => askDelete(r), "danger spacer"));
+  }
+  box.append(actions);
+  box.append(el("p", "「注文の取りやめ」は記録が残り、「記録を削除」は消えます。この内容は、行をもう一度押すと閉じます。", "note editing"));
+  if (state === "unpaid") box.append(el("p", "未払いのため完了にできません。支払いを受けたら「編集」で「済み」にしてください。", "error"));
+  return box;
+}
+
+function finish(r) {
+  r.done = true;
+  openId = null;
+  render();
+}
+
+let deleting = null;
+function askDelete(r) {
+  deleting = r;
+  $("confirmName").textContent = r.name ? `${r.name} さんの問い合わせ` : `電話番号 ${r.tel} の問い合わせ`;
+  $("confirm").showModal();
+}
+$("no").addEventListener("click", () => $("confirm").close());
+$("yes").addEventListener("click", () => {
+  records = records.filter((r) => r !== deleting);
+  openId = null;
+  $("confirm").close();
+  render();
+});
+
+// ===== 登録と編集 =====
+$("chips").replaceChildren(...CHECK_ITEMS.map((text) => {
+  const label = el("label", undefined, "check");
+  const box = el("input");
+  box.type = "checkbox";
+  box.name = "callItem";
+  box.value = text;
+  label.append(box, el("span", text));
+  return label;
+}));
+
+function syncFields() {
+  $("addressField").hidden = form.way.value !== "配達";
+  syncTime();
+  $("callbackBox").hidden = !form.callback.checked;
+}
+
+// ===== 受取の時刻 =====
+let typingTime = false; // 細かい時刻を入力している間
+function syncTime() {
+  const slot = form.slot.value;
+  const detail = slot === "細かく指定";
+  const typing = detail && typingTime;
+  $("slotButton").hidden = typing;
+  $("timeInput").hidden = !typing;
+  $("slotButton").textContent = detail ? `${$("timeInput").value || "時刻が未入力"}（細かく指定）` : slot || "時刻を選ぶ ▼";
+  $("clockButton").setAttribute("aria-pressed", String(detail));
+  form.querySelectorAll("[data-slot]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.slot === slot)));
+}
+function showSlots(open) {
+  $("slotPanel").hidden = !open;
+  $("slotButton").setAttribute("aria-expanded", String(open));
+}
+$("slotButton").addEventListener("click", () => showSlots($("slotPanel").hidden));
+$("clockButton").addEventListener("click", () => {
+  const cancel = form.slot.value === "細かく指定";
+  form.slot.value = cancel ? "" : "細かく指定";
+  $("timeInput").value = "";
+  typingTime = !cancel;
+  dirty = true;
+  showSlots(false);
+  syncTime();
+  if (!cancel) $("timeInput").focus();
+});
+form.querySelectorAll("[data-slot]").forEach((b) => b.addEventListener("click", () => {
+  form.slot.value = form.slot.value === b.dataset.slot ? "" : b.dataset.slot;
+  $("timeInput").value = "";
+  typingTime = false;
+  dirty = true;
+  showSlots(false);
+  syncTime();
+  $("slotButton").focus();
+}));
+// 一覧は、外を押すか Esc で閉じる
+document.addEventListener("click", (e) => { if (!e.target.closest(".timebox")) showSlots(false); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") showSlots(false); });
+
+// 全角で打った数字とハイフンは、半角に直す（かな入力のまま打てる）
+function halfWidth(text) {
+  return text.normalize("NFKC").replace(/[‐‑‒–—―−ー]/g, "-");
+}
+
+let dirty = false; // 入力して、まだ保存していない
+form.addEventListener("input", () => { dirty = true; });
+form.addEventListener("change", (e) => {
+  dirty = true;
+  if (e.target.name === "tel" || e.target.name === "zip") e.target.value = halfWidth(e.target.value);
+  syncFields();
+});
+
+// 書きかけがある時は、消す前に確かめる
+let afterDrop = null;
+function guard(next) {
+  if (form.hidden || !dirty) return next();
+  afterDrop = next;
+  $("discard").showModal();
+}
+$("keep").addEventListener("click", () => $("discard").close());
+$("drop").addEventListener("click", () => {
+  $("discard").close();
+  dirty = false;
+  afterDrop();
+});
+function closeForm() {
+  form.hidden = true;
+  dirty = false;
+}
+
+const FIELDS = ["name", "tel", "goods", "budget", "date", "slot", "time", "way", "zip", "pref", "city", "building", "method", "paid", "card", "memo", "callMemo", "received"];
+
+function openForm(r) {
+  form.reset();
+  form.slot.value = ""; // 隠し欄は reset で戻らない
+  typingTime = false;
+  showSlots(false);
+  dirty = false;
+  editId = r ? r.id : null;
+  if (r) {
+    for (const key of FIELDS) form.elements[key].value = r[key];
+    form.noCard.checked = r.noCard;
+    form.callback.checked = r.callback;
+    form.querySelectorAll('[name="callItem"]').forEach((box) => { box.checked = r.callItems.includes(box.value); });
+  }
+  $("consultButton").setAttribute("aria-pressed", String(Boolean(r && r.consult)));
+  $("saveButton").textContent = r ? "保存" : "登録";
+  $("formError").textContent = "";
+  form.hidden = false;
+  syncFields();
+  form.elements.name.focus();
+  form.scrollIntoView({ block: "nearest" });
+}
+
+function save() {
+  const values = {};
+  for (const key of FIELDS) values[key] = form.elements[key].value.trim();
+  values.tel = halfWidth(values.tel);
+  values.zip = halfWidth(values.zip);
+  // 出られなかった着信も残せるように、必ず要るのは電話番号だけ
+  if (!values.tel) {
+    $("formError").textContent = "電話番号を入れてください。";
+    form.tel.focus();
+    return;
+  }
+  values.noCard = form.noCard.checked;
+  values.callback = form.callback.checked;
+  values.callItems = [...form.querySelectorAll('[name="callItem"]:checked')].map((box) => box.value);
+  values.consult = $("consultButton").getAttribute("aria-pressed") === "true";
+  if (!values.received) {
+    const now = new Date();
+    values.received = new Date(now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  }
+  const old = records.find((r) => r.id === editId);
+  // 直している間に削除された記録は、新しい記録として復活させない
+  if (editId !== null && !old) {
+    $("formError").textContent = "この記録は削除されています。";
+    return;
+  }
+  if (old) Object.assign(old, values);
+  else records.push(record({ ...values, who: $("current").textContent }));
+  closeForm();
+  tab = "all";
+  render();
+  $("newButton").focus();
+}
+
+$("saveButton").addEventListener("click", save);
+form.addEventListener("submit", (e) => e.preventDefault());
+$("closeButton").addEventListener("click", () => guard(closeForm));
+$("newButton").addEventListener("click", () => guard(() => openForm(null)));
+$("consultButton").addEventListener("click", (e) => {
+  dirty = true;
+  const on = e.currentTarget.getAttribute("aria-pressed") === "true";
+  e.currentTarget.setAttribute("aria-pressed", String(!on));
+});
+
+// Enter で次の欄へ。漢字変換の確定の Enter では動かない。ボタンへは移らない
+form.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" || e.isComposing || e.keyCode === 229) return;
+  if (e.target.tagName === "BUTTON" || e.target.tagName === "TEXTAREA") return;
+  e.preventDefault();
+  const visible = () => [...form.querySelectorAll("input, select, textarea")].filter((f) => f.offsetParent !== null);
+  const next = visible()[visible().indexOf(e.target) + 1];
+  // 細かい時刻は、Enter で決定して表示に戻す
+  if (e.target.id === "timeInput" && e.target.value) {
+    typingTime = false;
+    syncTime();
+  }
+  if (next) next.focus();
+});
+
+// ===== ログインと担当 =====
+// 押し続けた Enter で、次の画面のボタンまで押されないようにする
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && e.repeat && e.target.tagName === "BUTTON") e.preventDefault();
+});
+
+function show(id) {
+  for (const key of ["login", "who", "app"]) $(key).hidden = key !== id;
+}
+function chooseWho() {
+  show("who");
+  document.querySelector('[data-who="店長"]').focus();
+}
+$("loginButton").addEventListener("click", chooseWho);
+$("switch").addEventListener("click", () => guard(() => { closeForm(); chooseWho(); }));
+document.querySelectorAll("[data-who]").forEach((node) => node.addEventListener("click", () => {
+  $("current").textContent = node.dataset.who;
+  closeForm();
+  show("app");
+  render();
+}));
+
+function setPhone(on) {
+  document.body.classList.toggle("phone", on);
+  $("phoneButton").setAttribute("aria-pressed", String(on));
+}
+$("phoneButton").addEventListener("click", () => setPhone(!document.body.classList.contains("phone")));
+if (window.matchMedia("(max-width: 700px)").matches) setPhone(true);
+$("loginButton").focus();
+
+// 画面の写真を撮る時の入口（見本だけ）: #list #form #phone
+if (["#list", "#form", "#phone"].includes(location.hash)) {
+  $("current").textContent = "店長";
+  show("app");
+  if (location.hash === "#phone") setPhone(true);
+  openId = location.hash === "#list" ? 6 : null;
+  render();
+  if (location.hash === "#form") openForm(records[4]);
+}
+</script>
+</body>
+</html>
