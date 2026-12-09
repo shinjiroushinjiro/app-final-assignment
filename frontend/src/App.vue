@@ -7,7 +7,8 @@ const message = ref('確認しています…')
 
 onMounted(async () => {
   try {
-    const response = await fetch('/api/health')
+    // 裏側が応答しない時は、5 秒で打ち切る（「確認しています」のまま止まらないように）
+    const response = await fetch('/api/health', { signal: AbortSignal.timeout(5000) })
     if (!response.ok) throw new Error('not ok')
     // 裏側の返事は文字として表示する（HTML としては扱わない）
     message.value = await response.text()
@@ -23,7 +24,7 @@ onMounted(async () => {
 <template>
   <main>
     <h1>問い合わせ管理（架空の花屋）</h1>
-    <p>
+    <p role="status">
       裏側の様子:
       <strong
         :class="state"
