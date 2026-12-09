@@ -13,14 +13,20 @@ services:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?.env に MYSQL_ROOT_PASSWORD を書いてください}
       MYSQL_ROOT_HOST: localhost # 管理者は、入れ物の中からだけ入れる
       MYSQL_DATABASE: ${MYSQL_DATABASE:?.env に MYSQL_DATABASE を書いてください}
+      # 表を作る・変える人（Flyway が使う。この DB の全権限）
       MYSQL_USER: ${MYSQL_USER:?.env に MYSQL_USER を書いてください}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?.env に MYSQL_PASSWORD を書いてください}
+      # アプリが使う人（データの出し入れだけ）。db/init の手順が作る
+      MYSQL_APP_USER: ${MYSQL_APP_USER:?.env に MYSQL_APP_USER を書いてください}
+      MYSQL_APP_PASSWORD: ${MYSQL_APP_PASSWORD:?.env に MYSQL_APP_PASSWORD を書いてください}
     command:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_0900_ai_ci
       - --local-infile=0 # サーバーから PC のファイルを読み込む機能を使わない
     volumes:
       - inquiry-db-data:/var/lib/mysql
+      # 最初の起動の時だけ動く手順（アプリ用ユーザーを作る）。読み取り専用で渡す
+      - ./db/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
       interval: 5s
