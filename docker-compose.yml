@@ -9,8 +9,11 @@ services:
     ports:
       # 自分の PC の中だけで待ち受ける（他の PC からは届かない）
       - "127.0.0.1:3306:3306"
+    # 管理者（root）のパスワードは、アプリが読む .env とは別のファイルに置く（アプリに渡さないため）。
+    # ファイルが無い時は、起動を断る（コードに初期値を書かない）。
+    env_file:
+      - .env.db-admin
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?.env に MYSQL_ROOT_PASSWORD を書いてください}
       MYSQL_ROOT_HOST: localhost # 管理者は、入れ物の中からだけ入れる
       MYSQL_DATABASE: ${MYSQL_DATABASE:?.env に MYSQL_DATABASE を書いてください}
       # 表を作る・変える人（Flyway が使う。この DB の全権限）
