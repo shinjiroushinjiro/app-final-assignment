@@ -1,63 +1,113 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createApp } from 'vue'
 import App from './App.vue'
+import { mount, pick, type } from './testing'
 
-const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+const item = (id: number, name: string | null, phone = '09000000000') =>
+  ({ id, customerName: name, phone, status: 'ON_HOLD', receivedAt: '2026-12-09T21:30:00' })
 
-async function showApp() {
-  const element = document.createElement('div')
-  document.body.appendChild(element)
-  createApp(App).mount(element)
-  await flush()
-  return element.querySelector('[data-testid="status"]')!
+let current: { unmount: () => void } | undefined
+async function show(fetchMock: ReturnType<typeof vi.fn>) {
+  vi.stubGlobal('fetch', fetchMock)
+  const view = mount(App)
+  current = view
+  await vi.waitFor(() => expect(view.element.textContent).not.toContain('読み込んでいます'))
+  return view
 }
+const rows = (root: HTMLElement) => [...root.querySelectorAll('[data-testid="row"]')]
 
-describe('裏側の様子の表示', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals()
-    document.body.innerHTML = ''
+afterEach(() => {
+  current?.unmount()
+  current = undefined
+  vi.unstubAllGlobals()
+  document.body.innerHTML = ''
+})
+
+describe('画面: 一覧', () => {
+  it('裏側の一覧を、受け取った順（新しい順）に出す。状態は文字で示す', async () => {
+    const { element } = await show(vi.fn().mockResolvedValue(json([item(2, '花子'), item(1, '太郎')])))
+    const r = rows(element)
+    expect(r).toHaveLength(2)
+    expect(r[0].textContent).toContain('花子')
+    expect(r[1].textContent).toContain('太郎')
+    expect(r[0].textContent).toContain('保留')
+    expect(element.textContent).toContain('（2 件）')
   })
 
-  it('裏側が答えたら、その文字を表示する', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('動いています', { status: 200 })))
-    const status = await showApp()
-    expect(status.textContent).toBe('動いています')
-    expect(status.className).toBe('ok')
+  it('0 件の時は、次にすることを案内する', async () => {
+    const { element } = await show(vi.fn().mockResolvedValue(json([])))
+    expect(pick(element, '[data-testid="empty"]').textContent).toContain('＋ 登録')
   })
 
-  it('裏側が断った（403 など）時は、内部の情報を出さず、つながらないと表示する', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('secret detail', { status: 403 })))
-    const status = await showApp()
-    expect(status.textContent).toContain('つながりません')
-    expect(status.textContent).not.toContain('secret')
-    expect(status.className).toBe('error')
+  it('名前が空の行は、薄い字で「（名前なし）」と出す', async () => {
+    const { element } = await show(vi.fn().mockResolvedValue(json([item(1, null)])))
+    expect(pick(element, '[data-testid="no-name"]').textContent).toBe('（名前なし）')
   })
 
-  it('通信に失敗した時も、つながらないと表示する', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('boom: internal')))
-    const status = await showApp()
-    expect(status.textContent).toContain('つながりません')
-    expect(status.textContent).not.toContain('boom')
+  it('名前に HTML があっても、文字として表示する（動かさない）', async () => {
+    const evil = '<img src=x onerror=alert(1)>'
+    const { element } = await show(vi.fn().mockResolvedValue(json([item(1, evil)])))
+    expect(element.querySelector('img')).toBeNull()
+    expect(pick(element, '[data-testid="name"]').textContent).toBe(evil)
   })
 
-  it('裏側が応答しない時のために、待つ時間に上限をつけて呼ぶ', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(new Response('動いています', { status: 200 }))
-    vi.stubGlobal('fetch', fetchMock)
-    await showApp()
-    const options = fetchMock.mock.calls[0][1] as RequestInit
-    expect(options.signal).toBeInstanceOf(AbortSignal)
+  it('読めなかった時は、短い日本語の理由を出す。内部の情報は出さない', async () => {
+    const { element } = await show(vi.fn().mockResolvedValue(json({ message: 'secret detail' }, 500)))
+    const error = pick(element, '[data-testid="list-error"]')
+    expect(error.textContent).toContain('うまくいきませんでした')
+    expect(error.textContent).not.toContain('secret')
+    expect(error.getAttribute('role')).toBe('alert')
   })
 
-  it('状態の文は、読み上げに知らせる印（role="status"）の中にある', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('動いています', { status: 200 })))
-    const status = await showApp()
-    expect(status.closest('[role="status"]')).not.toBeNull()
+  it('読めなかった時と読み込み中は、「0 件」と見せない（0 件と取り違えない）', async () => {
+    const { element } = await show(vi.fn().mockRejectedValue(new Error('boom')))
+    expect(element.querySelector('h2')!.textContent).not.toContain('件')
   })
 
-  it('裏側の返事に HTML があっても、文字として表示する', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('<img src=x onerror=alert(1)>', { status: 200 })))
-    const status = await showApp()
-    expect(status.querySelector('img')).toBeNull()
-    expect(status.textContent).toBe('<img src=x onerror=alert(1)>')
+  it('通信が切れている時は、つながらないと出す', async () => {
+    const { element } = await show(vi.fn().mockRejectedValue(new Error('boom')))
+    expect(pick(element, '[data-testid="list-error"]').textContent).toContain('つながりません')
+  })
+
+  it('知らない状態が来ても、画面は壊れない', async () => {
+    const odd = { ...item(1, '花子'), status: 'WEIRD' }
+    const { element } = await show(vi.fn().mockResolvedValue(json([odd])))
+    expect(rows(element)[0].textContent).toContain('WEIRD')
+  })
+})
+
+describe('画面: 登録', () => {
+  it('最初は入力欄が無く、「＋ 登録」で開く', async () => {
+    const { element } = await show(vi.fn().mockResolvedValue(json([])))
+    expect(element.querySelector('form')).toBeNull()
+    pick<HTMLButtonElement>(element, '[data-testid="open-form"]').click()
+    await vi.waitFor(() => pick(element, 'form'))
+  })
+
+  it('登録できたら、先頭に 1 件足して、入力欄を閉じる（一覧を読み直さない）', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(json([item(1, '太郎')]))
+      .mockResolvedValueOnce(json(item(2, '花子'), 201))
+    const { element } = await show(fetchMock)
+    pick<HTMLButtonElement>(element, '[data-testid="open-form"]').click()
+    const phone = await vi.waitFor(() => pick<HTMLInputElement>(element, 'input[name="phone"]'))
+    const name = pick<HTMLInputElement>(element, 'input[name="name"]')
+    type(name, '花子')
+    type(phone, '09000000000')
+    pick<HTMLButtonElement>(element, '[data-testid="submit"]').click()
+    await vi.waitFor(() => expect(rows(element)).toHaveLength(2))
+    expect(rows(element)[0].textContent).toContain('花子')
+    expect(element.querySelector('form')).toBeNull()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('やめると、入力欄が閉じて、一覧は変わらない', async () => {
+    const { element } = await show(vi.fn().mockResolvedValue(json([item(1, '太郎')])))
+    pick<HTMLButtonElement>(element, '[data-testid="open-form"]').click()
+    await vi.waitFor(() => pick(element, 'form'))
+    pick<HTMLButtonElement>(element, '[data-testid="cancel"]').click()
+    await vi.waitFor(() => expect(element.querySelector('form')).toBeNull())
+    expect(rows(element)).toHaveLength(1)
   })
 })
