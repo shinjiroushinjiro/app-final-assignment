@@ -33,18 +33,26 @@ interface InquiryStore {
 class JdbcInquiryStore(private val jdbc: JdbcClient) : InquiryStore {
     override fun add(new: NewInquiry, receivedAt: LocalDateTime): Inquiry {
         val keys = GeneratedKeyHolder()
+        val status = new.followUp.status() ?: InquiryStatus.ON_HOLD
         jdbc.sql(
-            "INSERT INTO inquiries (customer_name, phone, status, received_at, received_by) " +
-                "VALUES (:name, :phone, :status, :receivedAt, :receivedBy)",
+            "INSERT INTO inquiries (customer_name, phone, status, received_at, received_by, " +
+                "consulting, call_requested, call_memo) " +
+                "VALUES (:name, :phone, :status, :receivedAt, :receivedBy, :consulting, :call, :callMemo)",
         )
             .param("receivedBy", new.receivedBy)
             .param("name", new.customerName)
             .param("phone", new.phone)
-            .param("status", InquiryStatus.ON_HOLD.name)
+            .param("status", status.name)
             .param("receivedAt", receivedAt)
+            .param("consulting", new.followUp.consulting)
+            .param("call", new.followUp.callRequested)
+            .param("callMemo", new.followUp.callMemo)
             .update(keys)
         val id = requireNotNull(keys.key) { "保存した番号を受け取れませんでした" }.toLong()
-        return Inquiry(id, new.customerName, new.phone, InquiryStatus.ON_HOLD, receivedAt, receivedBy = new.receivedBy)
+        return Inquiry(
+            id, new.customerName, new.phone, status, receivedAt,
+            receivedBy = new.receivedBy, followUp = new.followUp,
+        )
     }
 
     override fun listNewestFirst(limit: Int): List<Inquiry> =
@@ -66,7 +74,7 @@ class JdbcInquiryStore(private val jdbc: JdbcClient) : InquiryStore {
                 "budget = :budget, pickup_date = :date, pickup_time = :time, " +
                 "receive_way = :way, postal_code = :postal, prefecture = :prefecture, city = :city, " +
                 "building = :building, payment_method = :method, paid = :paid, card_message = :card, " +
-                "no_card = :noCard, " +
+                "no_card = :noCard, consulting = :consulting, call_requested = :call, call_memo = :callMemo, " +
                 "status = :status, version = version + 1 " +
                 "WHERE id = :id AND version = :version",
         )
@@ -85,6 +93,9 @@ class JdbcInquiryStore(private val jdbc: JdbcClient) : InquiryStore {
             .param("paid", change.order.paid)
             .param("card", change.order.cardMessage)
             .param("noCard", change.order.noCard)
+            .param("consulting", change.followUp.consulting)
+            .param("call", change.followUp.callRequested)
+            .param("callMemo", change.followUp.callMemo)
             .param("status", status.name)
             .param("id", id)
             .param("version", expectedVersion)
@@ -109,6 +120,11 @@ class JdbcInquiryStore(private val jdbc: JdbcClient) : InquiryStore {
         pickupTime = rs.getString("pickup_time"),
         version = rs.getInt("version"),
         receivedBy = rs.getString("received_by"),
+        followUp = FollowUp(
+            consulting = rs.getBoolean("consulting"),
+            callRequested = rs.getBoolean("call_requested"),
+            callMemo = rs.getString("call_memo"),
+        ),
         order = OrderDetails(
             receiveWay = rs.getString("receive_way")?.let { ReceiveWay.valueOf(it) },
             postalCode = rs.getString("postal_code"),
@@ -124,6 +140,7 @@ class JdbcInquiryStore(private val jdbc: JdbcClient) : InquiryStore {
     private companion object {
         const val SELECT = "SELECT id, customer_name, phone, status, received_at, " +
             "request_detail, budget, pickup_date, pickup_time, version, receive_way, postal_code, prefecture, " +
-            "city, building, payment_method, paid, card_message, no_card, received_by FROM inquiries"
+            "city, building, payment_method, paid, card_message, no_card, received_by, " +
+            "consulting, call_requested, call_memo FROM inquiries"
     }
 }

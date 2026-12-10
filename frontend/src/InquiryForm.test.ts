@@ -45,14 +45,19 @@ describe('登録の欄: 入力の動き', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('電話番号（最後の欄）で Enter を押しても、登録されない。ボタンへも移らない', async () => {
+  it('Enter は次の欄へ。最後の欄で押しても、登録されない。ボタンへも移らない', async () => {
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
     const { phone } = open()
     phone.focus()
     type(phone, '09000000000')
     expect(press(phone, 'Enter')).toBe(true)
-    expect(document.activeElement).toBe(phone)
+    const last = document.querySelector<HTMLSelectElement>('select[name="callRequested"]')!
+    expect(document.activeElement?.getAttribute('name')).toBe('consulting')
+    press(document.activeElement as HTMLElement, 'Enter')
+    expect(document.activeElement).toBe(last)
+    expect(press(last, 'Enter')).toBe(true)
+    expect(document.activeElement).toBe(last)
     await settle()
     expect(fetchMock).not.toHaveBeenCalled()
   })

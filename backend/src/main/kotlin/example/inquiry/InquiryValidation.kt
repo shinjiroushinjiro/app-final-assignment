@@ -38,6 +38,7 @@ object InquiryValidation {
 
     // 改行・タブなどの制御文字
     private val controlChar = Regex("\\p{Cntrl}")
+    const val MEMO_MAX = 500
 
     // 受取日は「2026-12-24」の形だけ（DB の DATE に入る 4 けたの年）
     private val datePattern = Regex("^[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}$")
@@ -48,8 +49,11 @@ object InquiryValidation {
 
         phoneError(phone)?.let { return invalid(it) }
         textError("お名前", name, NAME_MAX)?.let { return invalid(it) }
+        val memo = memoOf(request.callMemo)
+        memoError(memo)?.let { return invalid(it) }
 
-        return ValidationResult.Valid(NewInquiry(customerName = name.ifEmpty { null }, phone = phone))
+        val followUp = FollowUp(request.consulting == true, request.callRequested == true, memo.ifEmpty { null })
+        return ValidationResult.Valid(NewInquiry(name.ifEmpty { null }, phone, followUp = followUp))
     }
 
     /** 書き足しの入力を確かめる。名前と電話番号の決まりは、登録と同じ。 */
@@ -60,8 +64,10 @@ object InquiryValidation {
         val budget = request.budget?.trim().orEmpty()
         val date = request.pickupDate?.trim().orEmpty()
         val time = request.pickupTime?.trim().orEmpty()
+        val memo = memoOf(request.callMemo)
 
         val error = phoneError(phone)
+            ?: memoError(memo)
             ?: textError("お名前", name, NAME_MAX)
             ?: textError("用件", detail, DETAIL_MAX)
             ?: textError("予算", budget, BUDGET_MAX)
@@ -89,6 +95,7 @@ object InquiryValidation {
                 pickupDate = pickupDate,
                 pickupTime = time.ifEmpty { null },
                 order = order,
+                followUp = FollowUp(request.consulting == true, request.callRequested == true, memo.ifEmpty { null }),
             ),
         )
     }
@@ -162,6 +169,12 @@ object InquiryValidation {
         controlChar.containsMatchIn(value) -> "${label}に使えない文字があります"
         else -> null
     }
+
+    // メモは改行できる。改行の書き方は 1 つにそろえる
+    private fun memoOf(value: String?) = value.orEmpty().replace("\r\n", "\n").trim()
+
+    private fun memoError(memo: String) = textError("電話のメモ", memo.replace("\n", ""), MEMO_MAX)
+        ?: if (memo.codePointCount(0, memo.length) > MEMO_MAX) "電話のメモは $MEMO_MAX 文字までです" else null
 
     private fun parseDate(value: String): LocalDate? {
         if (!datePattern.matches(value)) return null
