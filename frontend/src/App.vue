@@ -83,6 +83,8 @@ async function load() {
 }
 
 onMounted(load)
+// ログインし直した後に、入口（AuthGate.vue）が呼ぶ
+defineExpose({ load })
 
 const busyId = ref<number | null>(null)
 
@@ -153,7 +155,12 @@ async function onAbandon(pending: Promise<unknown>, close: () => void = closeFor
         />
       </svg>
       <h1>架空フラワー こもれび<span class="note">（架空の店）</span></h1>
+      <div class="end">
+        <slot name="header" />
+      </div>
     </div>
+
+    <slot name="banner" />
 
     <main>
       <div class="actions">
@@ -217,6 +224,7 @@ async function onAbandon(pending: Promise<unknown>, close: () => void = closeFor
 .brand { display: flex; align-items: center; gap: 10px; background: var(--head); border: 1px solid var(--line); border-radius: 18px; padding: 10px 18px; margin-bottom: 12px; }
 .brand svg { width: 34px; height: 34px; flex: none; }
 .brand h1 { margin: 0; font-size: 1.15em; }
+.end { margin-left: auto; flex: none; }
 .actions { display: flex; justify-content: flex-end; min-height: 42px; }
 .notice { margin: 10px 0; padding: 10px 14px; border: 1px solid var(--button-line); border-radius: 12px; background: var(--hold); font-weight: bold; }
 </style>

@@ -81,16 +81,42 @@ async function messageFrom(response: Response): Promise<string | null> {
   return null
 }
 
+export const MESSAGE_EXPIRED = 'ログインが切れました。入り直してから、もう一度押してください。'
+
+let sessionExpired: () => void = () => {}
+
+/** ログインが切れた返事（401）が来た時に呼ぶものを決める。 */
+export function onSessionExpired(handler: () => void) {
+  sessionExpired = handler
+}
+
+/** 書き込みには、裏側がクッキーで渡した合言葉（CSRF 対策）を、見出しに付けて返す。 */
+function withToken(init: RequestInit): RequestInit {
+  if (init.method === 'GET') return init
+  const token = document.cookie.split('; ').find((part) => part.startsWith('XSRF-TOKEN='))?.slice('XSRF-TOKEN='.length)
+  if (!token) return init
+  return { ...init, headers: { ...(init.headers as Record<string, string>), 'X-XSRF-TOKEN': decodeURIComponent(token) } }
+}
+
+async function send(path: string, init: RequestInit): Promise<Response> {
+  // 裏側が応答しない時は、5 秒で打ち切る（待ち続けないように）
+  return fetch(path, { ...withToken(init), signal: AbortSignal.timeout(TIMEOUT_MS) })
+}
+
 async function call(path: string, init: RequestInit): Promise<Response> {
   let response: Response
   try {
-    // 裏側が応答しない時は、5 秒で打ち切る（待ち続けないように）
-    response = await fetch(path, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) })
+    response = await send(path, init)
   } catch {
     // 書き込みは、送った後で切れた可能性がある（保存されたか分からない）。読む操作は、そうではない
     throw init.method === 'GET' ? new ApiError(MESSAGE_UNREACHABLE) : new UncertainError(MESSAGE_UNCERTAIN)
   }
   if (response.ok) return response
+  // 401 は、裏側が何もせずに断った返事（保存されていないことが分かる）
+  if (response.status === 401) {
+    sessionExpired()
+    throw new ApiError(MESSAGE_EXPIRED)
+  }
   // 409（古い内容）と 404（削除された）は、1 件の記録を書き換える返事だけで読む（登録では読まない）
   const update = path.startsWith('/api/inquiries/') && (response.status === 409 || response.status === 404)
   const detail = update || response.status === 400 || response.status === 503 ? await messageFrom(response) : null
@@ -98,6 +124,38 @@ async function call(path: string, init: RequestInit): Promise<Response> {
   if (update) throw response.status === 409 ? new StaleError(message) : new GoneError(message)
   throw new ApiError(message)
 }
+
+export type SessionState = 'SETUP' | 'LOGGED_OUT' | 'LOGGED_IN'
+
+/** ログインの窓口の呼び出し。失敗の時は、画面に出せる短い文にする（401 は「パスワードが違う」）。 */
+async function auth(path: string, init: RequestInit): Promise<Response> {
+  let response: Response
+  try {
+    response = await send(path, init)
+  } catch {
+    throw new ApiError(MESSAGE_UNREACHABLE)
+  }
+  if (response.ok) return response
+  const readable = [400, 401, 409, 503].includes(response.status)
+  throw new ApiError((readable ? await messageFrom(response) : null) ?? MESSAGE_FAILED)
+}
+
+/** 今の状態を聞く。この返事で、合言葉のクッキーも受け取る。 */
+export async function fetchSession(): Promise<SessionState> {
+  const response = await auth('/api/session', { method: 'GET' })
+  const body = (await response.json().catch(() => null)) as { state?: unknown } | null
+  const state = body?.state
+  if (state !== 'SETUP' && state !== 'LOGGED_OUT' && state !== 'LOGGED_IN') throw new ApiError(MESSAGE_FAILED)
+  return state
+}
+
+const postAuth = async (path: string, payload: object) => {
+  await auth(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+}
+
+export const setupPassword = (password: string, confirm: string) => postAuth('/api/setup', { password, confirm })
+export const login = (password: string) => postAuth('/api/login', { password })
+export const logout = () => postAuth('/api/logout', {})
 
 /** 一覧を読む（新しい順。裏側が 1,000 件までに絞る）。 */
 export async function fetchInquiries(): Promise<Inquiry[]> {
