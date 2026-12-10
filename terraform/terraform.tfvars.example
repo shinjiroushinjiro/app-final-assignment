@@ -2,3 +2,5 @@
 # terraform.tfvars は Git に入れない（.gitignore 済み）。
 my_ip          = "203.0.113.10"
 ssh_public_key = "ssh-ed25519 AAAAdummy comment"
+# 最初は false（サーバーだけ）。サーバーを確かめたら true にする。作った後に false へ戻すと DB が消える。
+create_db = false
