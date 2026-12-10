@@ -28,6 +28,7 @@ import kotlin.test.assertEquals
         "MYSQL_APP_PASSWORD=test",
     ],
 )
+@org.springframework.context.annotation.Import(FakeAuthConfig::class)
 class LocalOnlyGuardTest {
     @Autowired
     lateinit var context: WebApplicationContext
@@ -57,9 +58,8 @@ class LocalOnlyGuardTest {
     @Test
     fun `本物の Host は通る`() {
         for (host in listOf("127.0.0.1:8080", "localhost:8080", "LOCALHOST:8080", "127.0.0.1")) {
-            mockMvc.perform(get("/api/health").host(host))
+            mockMvc.perform(get("/api/session").host(host))
                 .andExpect(status().isOk)
-                .andExpect(content().string("動いています"))
         }
     }
 
@@ -70,7 +70,7 @@ class LocalOnlyGuardTest {
             "localhost.evil.example:8080", "[::1]:8080", "192.168.0.10:8080", "",
         )
         for (host in fakes) {
-            mockMvc.perform(get("/api/health").host(host))
+            mockMvc.perform(get("/api/session").host(host))
                 .andExpect(status().isForbidden)
                 .andExpect(content().string(""))
         }
@@ -78,23 +78,23 @@ class LocalOnlyGuardTest {
 
     @Test
     fun `Host が無い呼び出しも断る`() {
-        mockMvc.perform(get("/api/health"))
+        mockMvc.perform(get("/api/session"))
             .andExpect(status().isForbidden)
     }
 
     @Test
     fun `読み取りは Origin を見ない`() {
-        mockMvc.perform(get("/api/health").host("127.0.0.1:8080").header("Origin", "http://evil.example"))
+        mockMvc.perform(get("/api/session").host("127.0.0.1:8080").header("Origin", "http://evil.example"))
             .andExpect(status().isOk)
     }
 
     @Test
     fun `書き込みは、偽の Origin と Origin 無しを断る`() {
         for (origin in listOf("http://evil.example", "http://127.0.0.1.evil.example:5173", "null", "http://localhost:9999")) {
-            mockMvc.perform(post("/api/health").host("127.0.0.1:8080").header("Origin", origin))
+            mockMvc.perform(post("/api/session").host("127.0.0.1:8080").header("Origin", origin))
                 .andExpect(status().isForbidden)
         }
-        mockMvc.perform(post("/api/health").host("127.0.0.1:8080"))
+        mockMvc.perform(post("/api/session").host("127.0.0.1:8080"))
             .andExpect(status().isForbidden)
     }
 
@@ -102,7 +102,7 @@ class LocalOnlyGuardTest {
     fun `書き込みは、許した画面の Origin なら門番を通る`() {
         // 窓口は GET だけなので、門番を通ると 405（許していない方法）になる。403 でないことが目的。
         for (origin in listOf("http://localhost:5173", "http://127.0.0.1:5173")) {
-            mockMvc.perform(post("/api/health").host("127.0.0.1:8080").header("Origin", origin))
+            mockMvc.perform(post("/api/session").host("127.0.0.1:8080").header("Origin", origin))
                 .andExpect(status().isMethodNotAllowed)
         }
     }
@@ -110,10 +110,10 @@ class LocalOnlyGuardTest {
     @Test
     fun `門番を付けない作りだと、偽の Host が通る（この試験が門番に頼っている証拠）`() {
         val withoutGuard = MockMvcBuilders.webAppContextSetup(context).build()
-        withoutGuard.perform(get("/api/health").host("evil.example"))
+        withoutGuard.perform(get("/api/session").host("evil.example"))
             .andExpect(status().isOk)
         assertThrows<AssertionError> {
-            withoutGuard.perform(get("/api/health").host("evil.example"))
+            withoutGuard.perform(get("/api/session").host("evil.example"))
                 .andExpect(status().isForbidden)
         }
     }
