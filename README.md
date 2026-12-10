@@ -54,30 +54,47 @@ AI（Claude Code）と一緒に作る、講義の最終課題です。花屋も�
 | ログインと使う人 | 店長のログイン（12 時間で切れる）。使う人を切り替えて、受けた人を残す |
 | スマホの幅 | 見るだけ |
 
-## 構成と選んだ目的
+## 構成図（AWS。これから作る）
 ```mermaid
 flowchart LR
-  browser["ブラウザー<br/>Vue の画面"] -- "依頼と返事" --> api["裏側<br/>Spring Boot（Kotlin）"] -- "保存と読み出し" --> db[("MySQL")]
+  pc["自分の PC の<br/>ブラウザー"] -- "SSH の通り道<br/>（自分の IP だけ）" --> ec2
+  subgraph aws["AWS シドニー"]
+    ec2["EC2 1 台<br/>Nginx（画面）と Spring Boot（裏側）"] -- "暗号化" --> rds[("RDS MySQL<br/>外から見えない")]
+    sm["Secrets Manager<br/>DB の管理者のパスワード"] -.- rds
+  end
 ```
-裏側の言語は、これまで作ったアプリと違うものにするという課題の条件で、Kotlin にしました。AWS の構成図（予定）と版は、[要件定義書](docs/requirements.md) にあります。
+料金と手順は [要件定義書](docs/requirements.md) の 9〜11 章。裏側の言語は、課題の条件で、これまでと違う Kotlin にしました。
+
+## 使った道具
+- **作る**: Claude Code、Git と GitHub（Issue・PR）
+- **組み立てる・確かめる**: Gradle、npm、JUnit、Vitest、ESLint、GitHub Actions（CI）、Dependabot
+- **動かす**: Docker（手元の MySQL）、Flyway（表の作成）
+- **AWS（予定）**: Terraform、AWS CLI
+
+## 作成計画
+| 段階 | 中身 | 状態 |
+|---|---|---|
+| 1. 決める | 聞き取り、要件定義、画面の案 | 済み |
+| 2. 最初の 1 本 | 道具と CI の準備、電話番号の登録と一覧 | 済み |
+| 3. 機能を足す | 状態、支払いと配達、ログイン、相談中、タブ、スマホの幅 | 済み |
+| 4. 仕上げ | 触って直す、品質と安全の確認、README | 画像と動画が残り |
+| 5. AWS | 料金と設計 → 予行演習 → 作る → 写真と動画 → 削除 | 作る前 |
+
+機能は 1 つずつ、Issue → 枝 → PR → CI → マージの順に作りました。くわしくは [作成計画](docs/plan.md)。
 
 ## 動かし方
-必要なもの: Docker、Java 25、Node.js 26。待ち受けは、どれも自分の PC の中（`127.0.0.1`）だけです。
-
-1. [.env.example](.env.example) を見て、`.env` と `.env.db-admin` を作る（パスワードは自分で決める。Git には入れない）。
-2. データベース: `docker compose up -d`
-3. 裏側: `backend` で `./gradlew bootRun`
-4. 画面: `frontend` で `npm ci` の後、`npm run dev`
-5. ブラウザーで `http://127.0.0.1:5173` を開き、最初にパスワードを設定する。
+必要なもの: Docker、Java 25、Node.js 26。待ち受けは、どれも `127.0.0.1` だけです。[.env.example](.env.example) を見て `.env` と `.env.db-admin` を作り（Git には入れない）、次を実行して `http://127.0.0.1:5173` を開きます。
+```bash
+docker compose up -d                      # データベース
+(cd backend && ./gradlew bootRun)         # 裏側
+(cd frontend && npm ci && npm run dev)    # 画面（別の端末で）
+```
 
 ## 品質と安全
 - 自動の試験: 画面 141 件、裏側 92 件（2026-12-11）。PR のたびに CI でビルドと試験を動かす。
 - 安全の作り: ログインと CSRF 対策、パスワードは元に戻せない形で保存、サーバー側でも入力を確認、決めた宛先以外からの呼び出しを断る。
 - 確認の記録: [安全の確認](docs/security-check.md)、[品質チェック](docs/quality-review.md)
 - 今後の課題: 一覧は新しい順に 1,000 件まで。外に公開するには、HTTPS の入口と回数の制限が必要。
-
-## 作り方（AI と一緒に進めた工程）
-聞き取り → [要件定義書](docs/requirements.md) → 画面の見本 → 少しずつ作る（Issue → 枝 → PR → CI → マージ）→ 触って直す → 品質と安全の確認。進め方の約束は [CLAUDE.md](CLAUDE.md)、経過は [進捗と再開メモ](docs/progress.md) にあります。
 
 ## 作らなかったことと反省点
 **今回は作らなかったこと**: 郵便番号から住所を出す機能と、電話番号の呼び出しの候補を登録・削除する機能は、優先度が低く、時間がないため、今回は見送りました（住所は手で入力します。呼び出しの候補は、過去の問い合わせから出ます）。
