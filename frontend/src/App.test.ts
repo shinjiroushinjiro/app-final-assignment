@@ -114,6 +114,7 @@ describe('画面: 登録', () => {
     pick<HTMLButtonElement>(element, '[data-testid="submit"]').click()
     const notice = await vi.waitFor(() => pick<HTMLElement>(element, '[data-testid="notice"]'))
     expect(notice.textContent).toContain('保存できたか分かりません')
+    expect(notice.textContent).toContain('念のため紙にもメモしてください')
     expect(notice.getAttribute('role')).toBe('status')
     expect(element.querySelector('form')).toBeNull()
     await vi.waitFor(() => expect(rows(element)).toHaveLength(1))
