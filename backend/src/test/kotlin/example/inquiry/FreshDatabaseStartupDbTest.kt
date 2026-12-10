@@ -64,6 +64,8 @@ class FreshDatabaseStartupDbTest {
             assertTrue(staff.add("ばし"))
             assertTrue(staff.add("海野"))
             assertTrue(!staff.add("六人目"))
+            val same = staff.list()[1]
+            assertTrue(staff.rename(same.id, same.name), "同じ名前のままの保存は、無い扱いにならない")
             val manager = staff.list().first { it.manager }
             assertTrue(!staff.delete(manager.id))
             assertFailsWith<DataAccessException> { staff.rename(staff.list()[1].id, "花村") }
