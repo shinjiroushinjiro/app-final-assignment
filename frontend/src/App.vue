@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onMounted, ref } from 'vue'
+import { nextTick, onMounted, ref, watch } from 'vue'
 import {
   ApiError, changeStatus, fetchInquiries, GoneError, MESSAGE_FAILED, MESSAGE_UNCERTAIN, StaleError, UncertainError,
   type Inquiry, type Staff, type StatusAction,
@@ -7,6 +7,7 @@ import {
 import InquiryEditForm from './InquiryEditForm.vue'
 import InquiryForm from './InquiryForm.vue'
 import InquiryList from './InquiryList.vue'
+import { inTab, STATUS_LABELS, type Tab } from './order'
 
 // 左上で選んでいる使う人（入口が渡す）。null は、名前を読み込めていない
 defineProps<{ receiver?: Staff | null }>()
@@ -15,7 +16,16 @@ const items = ref<Inquiry[]>([])
 const loading = ref(true)
 const listError = ref('')
 const formOpen = ref(false)
-const notice = ref('') // 保存できたか分からない時の知らせ
+const notice = ref('') // 保存できたか分からない時などの知らせ
+const moved = ref('') // 保存した行が、今の一覧に出ない時の知らせ
+const tab = ref<Tab>('ALL')
+watch(tab, () => { moved.value = '' }) // タブを切り替えたら、役目が終わる
+
+/** 保存した行が、今の一覧に出ない時は、どこにあるかを知らせる（タブは変えない）。 */
+function tellWhere(inquiry: Inquiry, message: (label: string) => string) {
+  notice.value = ''
+  moved.value = inTab(inquiry.status, tab.value) ? '' : message(STATUS_LABELS[inquiry.status])
+}
 const openButton = ref<HTMLButtonElement | null>(null)
 
 /** 入力欄を閉じて、カーソルを「＋ 登録」に戻す（キーボードで続けて操作できる）。 */
@@ -30,6 +40,7 @@ const list = ref<InstanceType<typeof InquiryList> | null>(null)
 
 function showForm() {
   notice.value = ''
+  moved.value = ''
   formOpen.value = true
 }
 
@@ -42,6 +53,7 @@ function openForm() {
 function startEdit(inquiry: Inquiry) {
   const show = () => {
     notice.value = ''
+    moved.value = ''
     // 同じ記録を開き直しても、欄が作り直されるように、一度閉じる
     editing.value = null
     void nextTick(() => { editing.value = inquiry })
@@ -63,8 +75,12 @@ function closeEdit() {
   if (id !== undefined) void nextTick(() => { if (!formOpen.value) list.value?.focusRow(id) })
 }
 
+const movedTo = (label: string) => `保存しました。「${label}」に移りました。`
+
 function onEdited(inquiry: Inquiry) {
+  const before = items.value.find((item) => item.id === inquiry.id)
   replace(inquiry)
+  if (before?.status !== inquiry.status) tellWhere(inquiry, movedTo)
   closeEdit()
 }
 
@@ -96,8 +112,11 @@ async function onStatus(inquiry: Inquiry, action: StatusAction) {
   if (busyId.value !== null) return
   busyId.value = inquiry.id
   notice.value = ''
+  moved.value = ''
   try {
-    replace(await changeStatus(inquiry.id, inquiry.version, action))
+    const changed = await changeStatus(inquiry.id, inquiry.version, action)
+    replace(changed)
+    tellWhere(changed, movedTo)
   } catch (e) {
     const stale = e instanceof StaleError
     if (stale) notice.value = 'ほかで変更されていたため、できませんでした。下の一覧を確かめて、もう一度押してください。'
@@ -118,6 +137,7 @@ async function onStatus(inquiry: Inquiry, action: StatusAction) {
 function onSaved(inquiry: Inquiry) {
   items.value = [inquiry, ...items.value]
   closeForm()
+  tellWhere(inquiry, (label) => `登録しました。「${label}」にあります。`)
   // 一覧が読めていないままだと、この 1 件しか無いように見える。読み直す
   if (listError.value) void load()
 }
@@ -181,12 +201,12 @@ async function onAbandon(pending: Promise<unknown>, close: () => void = closeFor
       </div>
 
       <p
-        v-if="notice"
+        v-if="notice || moved"
         class="notice"
         role="status"
         data-testid="notice"
       >
-        {{ notice }}
+        {{ notice || moved }}
       </p>
 
       <InquiryForm
@@ -211,6 +231,7 @@ async function onAbandon(pending: Promise<unknown>, close: () => void = closeFor
 
       <InquiryList
         ref="list"
+        v-model:tab="tab"
         :items="items"
         :loading="loading"
         :error="listError"

@@ -32,7 +32,7 @@ describe('画面: 一覧', () => {
     expect(r[0].textContent).toContain('花子')
     expect(r[1].textContent).toContain('太郎')
     expect(r[0].textContent).toContain('保留')
-    expect(element.textContent).toContain('（2 件）')
+    expect(pick(element, '[data-tab="ALL"]').textContent).toContain('（2）')
   })
 
   it('0 件の時は、次にすることを案内する', async () => {
@@ -62,7 +62,7 @@ describe('画面: 一覧', () => {
 
   it('読めなかった時と読み込み中は、「0 件」と見せない（0 件と取り違えない）', async () => {
     const { element } = await show(vi.fn().mockRejectedValue(new Error('boom')))
-    expect(element.querySelector('h2')!.textContent).not.toContain('件')
+    expect(pick(element, '[data-tab="ALL"]').textContent).not.toContain('（')
   })
 
   it('通信が切れている時は、つながらないと出す', async () => {
@@ -222,14 +222,14 @@ describe('画面: 登録', () => {
   it('一覧が読めなかった後に登録できたら、一覧を読み直す', async () => {
     const element = await saveAfterListError(json([item(2, '花子'), item(1, '太郎')]))
     await vi.waitFor(() => expect(rows(element)).toHaveLength(2))
-    expect(element.querySelector('h2')!.textContent).toContain('（2 件）')
+    expect(pick(element, '[data-tab="ALL"]').textContent).toContain('（2）')
   })
 
   it('読み直しも失敗したら、登録した行と理由を両方出し、件数は出さない（1 件しか無いと取り違えない）', async () => {
     const element = await saveAfterListError(json({}, 500))
     expect(rows(element)).toHaveLength(1)
     expect(pick(element, '[data-testid="list-error"]').textContent).toContain('うまくいきませんでした')
-    expect(element.querySelector('h2')!.textContent).not.toContain('件')
+    expect(pick(element, '[data-tab="ALL"]').textContent).not.toContain('（')
   })
 
   it('やめると、入力欄が閉じて、一覧は変わらない', async () => {

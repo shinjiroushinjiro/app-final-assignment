@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import type { Inquiry, InquiryStatus, StatusAction } from './api'
-import { formatPickup, formatReceived, METHOD_LABELS, missingFields, WAY_LABELS } from './text'
+import { dueLabel, inTab, sortForList, STATUS_LABELS, TABS, type Tab } from './order'
+import { formatPickup, formatReceived, METHOD_LABELS, missingFields, todayInJapan, WAY_LABELS } from './text'
 
-defineProps<{
+const props = defineProps<{
   items: Inquiry[]
   loading: boolean
   error: string
@@ -15,6 +16,17 @@ const emit = defineEmits<{ edit: [inquiry: Inquiry]; status: [inquiry: Inquiry, 
 
 const openId = ref<number | null>(null)
 const table = ref<HTMLTableElement | null>(null)
+const tabs = ref<HTMLElement | null>(null)
+const tab = defineModel<Tab>('tab', { default: 'ALL' })
+const doneOpen = ref(false) // 「すべて」の下の、完了のたたみ
+
+// 画面を描くたびに、日本時間の今日で分ける
+const today = computed(() => (props.items, todayInJapan()))
+const shown = computed(() => sortForList(props.items.filter((item) => inTab(item.status, tab.value)), today.value))
+const done = computed(() => (tab.value === 'ALL' ? sortForList(props.items.filter((i) => i.status === 'DONE'), today.value) : []))
+const rows = computed(() => (doneOpen.value ? [...shown.value, ...done.value] : shown.value))
+const countOf = (key: Tab) => props.items.filter((item) => inTab(item.status, key)).length
+const tabLabel = (key: Tab) => (key === 'ALL' ? 'すべて' : STATUS_LABELS[key])
 
 function toggle(id: number) {
   openId.value = openId.value === id ? null : id
@@ -22,7 +34,9 @@ function toggle(id: number) {
 
 /** 保存や「やめる」の後、開いていた行にカーソルを戻す。 */
 function focusRow(id: number) {
-  table.value?.querySelector<HTMLButtonElement>(`[data-row="${id}"]`)?.focus()
+  const row = table.value?.querySelector<HTMLButtonElement>(`[data-row="${id}"]`)
+  // 行がほかのタブに移った時は、今のタブにカーソルを置く
+  ;(row ?? tabs.value?.querySelector<HTMLButtonElement>('[aria-pressed="true"]'))?.focus()
 }
 defineExpose({ focusRow })
 
@@ -54,26 +68,35 @@ const toCall = (item: Inquiry) => item.callRequested && item.status !== 'DONE'
 const firstLine = (memo: string | null) => memo?.split('\n')[0] ?? ''
 
 // 状態は、色と文字の両方で示す（色だけにしない）
-const STATUS: Record<InquiryStatus, { label: string; css: string }> = {
-  ON_HOLD: { label: '保留', css: 's-hold' },
-  CONSULTING: { label: '相談中', css: 's-consult' },
-  ACCEPTED: { label: '受付中', css: 's-accept' },
-  UNPAID: { label: '未払い', css: 's-unpaid' },
-  DONE: { label: '完了', css: 's-done' },
+const STATUS_CSS: Record<InquiryStatus, string> = {
+  ON_HOLD: 's-hold', CONSULTING: 's-consult', ACCEPTED: 's-accept', UNPAID: 's-unpaid', DONE: 's-done',
 }
 
 function statusOf(status: InquiryStatus) {
   // 知らない状態が来ても、画面を壊さない（文字をそのまま見せる）
-  return STATUS[status] ?? { label: String(status), css: 's-done' }
+  return { label: STATUS_LABELS[status] ?? String(status), css: STATUS_CSS[status] ?? 's-done' }
 }
 </script>
 
 <template>
   <section aria-label="問い合わせの一覧">
     <!-- 見出しと一覧を、1 枚の書類のようにつなげる（押せるボタンに見えないよう、見出しにする） -->
-    <h2 class="tab">
-      すべて<span v-if="!loading && !error">（{{ items.length }} 件）</span>
-    </h2>
+    <div
+      ref="tabs"
+      class="tabs"
+    >
+      <button
+        v-for="key in TABS"
+        :key="key"
+        type="button"
+        class="tab"
+        :data-tab="key"
+        :aria-pressed="tab === key"
+        @click="tab = key"
+      >
+        {{ tabLabel(key) }}<span v-if="!loading && !error">（{{ countOf(key) }}）</span>
+      </button>
+    </div>
     <div class="list">
       <p
         v-if="loading"
@@ -97,9 +120,16 @@ function statusOf(status: InquiryStatus) {
       >
         まだ問い合わせはありません。「＋ 登録」から残せます。
       </p>
+      <p
+        v-if="!loading && items.length > 0 && shown.length === 0 && done.length === 0"
+        class="empty"
+        data-testid="empty-tab"
+      >
+        この一覧には、問い合わせはありません。
+      </p>
       <!-- 読めなかった時も、今登録した行は見せる（保存できたことが分かるように） -->
       <table
-        v-if="!loading && items.length > 0"
+        v-if="!loading && (shown.length > 0 || done.length > 0)"
         ref="table"
       >
         <thead>
@@ -126,9 +156,25 @@ function statusOf(status: InquiryStatus) {
         </thead>
         <tbody>
           <template
-            v-for="item in items"
+            v-for="(item, index) in rows"
             :key="item.id"
           >
+            <!-- 「すべて」では、完了を下にたたむ -->
+            <tr
+              v-if="done.length && index === shown.length"
+              class="fold"
+            >
+              <td colspan="6">
+                <button
+                  type="button"
+                  data-testid="done-fold"
+                  aria-expanded="true"
+                  @click="doneOpen = false"
+                >
+                  ▼ 完了（{{ done.length }} 件）
+                </button>
+              </td>
+            </tr>
             <!-- 行のどこを押しても開く。キーボードでは、名前のボタンで開く（その押下も、行に届く） -->
             <tr
               :class="['row', { 'with-lines': toCall(item) || item.memo }]"
@@ -162,7 +208,14 @@ function statusOf(status: InquiryStatus) {
                 {{ item.phone }}
               </td>
               <td>{{ item.requestDetail || '未記入' }}</td>
-              <td>{{ formatPickup(item.pickupDate, item.pickupTime) }}</td>
+              <td>
+                <strong
+                  v-if="dueLabel(item, today)"
+                  class="due"
+                  data-testid="due"
+                >{{ dueLabel(item, today) }}</strong>
+                {{ formatPickup(item.pickupDate, item.pickupTime) }}
+              </td>
               <!-- 支払いの列は、色を付けない（要件定義書 12 章） -->
               <td data-testid="paid">
                 {{ item.paid ? '済み' : 'まだ' }}
@@ -253,6 +306,21 @@ function statusOf(status: InquiryStatus) {
               </td>
             </tr>
           </template>
+          <tr
+            v-if="done.length && !doneOpen"
+            class="fold"
+          >
+            <td colspan="6">
+              <button
+                type="button"
+                data-testid="done-fold"
+                aria-expanded="false"
+                @click="doneOpen = true"
+              >
+                ▶ 完了（{{ done.length }} 件）
+              </button>
+            </td>
+          </tr>
         </tbody>
       </table>
     </div>
@@ -260,7 +328,12 @@ function statusOf(status: InquiryStatus) {
 </template>
 
 <style scoped>
-.tab { display: inline-block; margin: 14px 0 0; padding: 6px 18px; font-size: 1em; font-weight: bold; background: var(--main); color: #fff; border-radius: 10px 10px 0 0; }
+.tabs { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px; margin: 14px 0 0; }
+.tab { padding: 6px 14px; border-bottom: 0; border-radius: 10px 10px 0 0; background: var(--soft); }
+.tab[aria-pressed="true"] { background: var(--main); border-color: var(--main); color: #fff; font-weight: bold; }
+.due { margin-right: 6px; padding: 1px 8px; border: 2px solid var(--unpaid-text); border-radius: 6px; color: var(--unpaid-text); white-space: nowrap; }
+.fold td { background: var(--head); padding: 4px 10px; }
+.fold button { border: 0; background: transparent; }
 .list { border: 3px solid var(--main); border-radius: 0 10px 10px 10px; background: var(--panel); min-height: 80px; }
 .empty { margin: 0; padding: 22px 16px; }
 table { width: 100%; border-collapse: collapse; }
@@ -284,7 +357,7 @@ th:last-child, td[data-testid="paid"] { white-space: nowrap; }
 /* 狭い幅（スマホ）では、1 件を 2 列に積む。列の見出しは出さない */
 @media (max-width: 700px) {
   thead { display: none; }
-  table, tbody, .row, .detail, .detail td, .sub-lines, .sub-lines td { display: block; }
+  table, tbody, .row, .detail, .detail td, .sub-lines, .sub-lines td, .fold, .fold td { display: block; }
   .row.with-lines { border-bottom: 0; }
   .row { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; padding: 10px; border-bottom: 1px solid var(--line); }
   .row td { padding: 0; border: 0; }
