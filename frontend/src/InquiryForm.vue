@@ -285,7 +285,7 @@ function cancel() {
 .candidates { position: absolute; z-index: 6; top: calc(100% + 4px); left: 0; right: 0; display: flex; flex-direction: column; gap: 6px; padding: 10px; background: var(--panel); border: 2px solid var(--main); border-radius: 12px; box-shadow: 0 6px 18px rgb(0 0 0 / 18%); }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .bottom { margin-top: 14px; }
-.bottom .cancel { grid-column: 3; justify-self: end; }
+.bottom .cancel { grid-column: 3; justify-self: end; background: #fbdce8; border-color: #e5a3bd; }
 .consult { background: var(--consult); font-weight: bold; }
 .discard { margin-top: 12px; padding: 10px 14px; border: 1px solid var(--button-line); border-radius: 12px; background: var(--soft); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .discard p { flex-basis: 100%; margin: 0; }

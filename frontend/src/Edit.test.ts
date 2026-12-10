@@ -245,8 +245,11 @@ describe('画面: 書き足し', () => {
   it('一覧と開いた内容に、支払いと受け取り方が出る', async () => {
     const v = await openEdit(record({ ...full, paid: true }))
     expect(v.text('paid').trim()).toBe('済み')
-    expect(v.text('detail')).toContain('来店')
-    expect(v.text('detail')).toContain('現金')
+    expect(v.text('row')).toContain('来店')
+    expect(v.text('row')).toContain('現金')
+    // 開いた中には、行に出ている項目を重ねて出さない
+    expect(v.text('detail')).not.toContain('来店')
+    expect(v.text('detail')).not.toContain('現金')
     expect(v.text('detail')).not.toContain('お届け先')
   })
 

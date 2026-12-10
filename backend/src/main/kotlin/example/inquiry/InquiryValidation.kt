@@ -21,7 +21,10 @@ sealed interface ValidationResult {
  * 決まりは要件定義書 9 章のとおり。メッセージは、そのまま画面に出せる短い日本語。
  */
 object InquiryValidation {
-    const val NAME_MAX = 40
+    const val NAME_MAX = 40 // 使う人の名前
+
+    // お客様の名前は、一覧で 1 行に読める長さまで（DB の列は 40 のまま。前からある長い名前は読めて、保存の時に直してもらう）
+    const val CUSTOMER_NAME_MAX = 10
     const val PHONE_MAX = 20
     private const val DIGITS_MIN = 10
     private const val DIGITS_MAX = 11
@@ -75,7 +78,7 @@ object InquiryValidation {
         val error = phoneError(phone)
             ?: memoError("電話のメモ", callMemo)
             ?: memoError("メモ", memo)
-            ?: textError("お名前", name, NAME_MAX)
+            ?: textError("お名前", name, CUSTOMER_NAME_MAX)
             ?: textError("用件", detail, DETAIL_MAX)
             ?: textError("予算", budget, BUDGET_MAX)
             ?: textError("受取の時刻", time, TIME_MAX)

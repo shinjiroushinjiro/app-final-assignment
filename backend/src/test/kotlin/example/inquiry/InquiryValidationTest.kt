@@ -74,15 +74,15 @@ class InquiryValidationTest {
     }
 
     @Test
-    fun `名前は 40 文字まで`() {
-        valid("あ".repeat(40), "09000000000")
-        assertEquals("お名前は 40 文字までです", invalidMessage("あ".repeat(41), "09000000000"))
+    fun `お客様の名前は 10 文字まで`() {
+        valid("あ".repeat(10), "09000000000")
+        assertEquals("お名前は 10 文字までです", invalidMessage("あ".repeat(11), "09000000000"))
     }
 
     @Test
     fun `名前の長さは、絵文字も 1 文字として数える（DB の列と同じ数え方）`() {
-        valid("😀".repeat(40), "09000000000")
-        assertEquals("お名前は 40 文字までです", invalidMessage("😀".repeat(41), "09000000000"))
+        valid("😀".repeat(10), "09000000000")
+        assertEquals("お名前は 10 文字までです", invalidMessage("😀".repeat(11), "09000000000"))
     }
 
     @Test

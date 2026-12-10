@@ -69,18 +69,10 @@ defineExpose({ focusRow })
 const addressOf = (item: Inquiry) =>
   [item.postalCode && `〒${item.postalCode}`, item.prefecture, item.city, item.building].filter(Boolean).join(' ')
 
+// 行に出ている項目は、ここに重ねて出さない。行に無い中身だけ（あるものだけ）
 const detailOf = (item: Inquiry): [string, string | null | undefined][] => [
-  ['お名前', item.customerName],
-  ['用件', item.requestDetail],
-  ['予算（税込）', item.budget],
-  ['受取日時', formatPickup(item.pickupDate, item.pickupTime)],
-  ['受け取り方', WAY_LABELS[item.receiveWay ?? '']],
   ...(item.receiveWay === 'DELIVERY' ? [['お届け先', addressOf(item)] as [string, string]] : []),
-  ['支払い方法', METHOD_LABELS[item.paymentMethod ?? '']],
-  ['支払い', item.paid ? '済み' : 'まだ'],
-  ['メッセージカード', item.cardMessage || 'カードなし'],
-  ['相談', item.consulting ? 'する' : 'しない'],
-  ['こちらから電話', item.callRequested ? '電話する' : '電話しない'],
+  ...(item.cardMessage ? [['メッセージカード', item.cardMessage] as [string, string]] : []),
   ...(item.callMemo ? [['電話のメモ', item.callMemo] as [string, string]] : []),
   ...(item.memo ? [['メモ', item.memo] as [string, string]] : []),
   ['受けた日時', formatReceived(item.receivedAt)],
@@ -264,7 +256,7 @@ function statusOf(status: InquiryStatus) {
               <td data-label="予算">
                 {{ item.budget || '未記入' }}
               </td>
-              <td>
+              <td class="pickup">
                 <strong
                   v-if="dueLabel(item, today)"
                   class="due"
@@ -452,7 +444,9 @@ dt { color: var(--sub); font-size: 0.85em; }
 dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .need { margin: 0 0 10px; font-weight: bold; }
 /* 短い値の欄は折り返さない（「なし」が縦に割れないように）。長くなる名前・用件・予算に幅を回す */
-.row td:first-child, td[data-testid="phone"], td[data-label]:not([data-label="予算"]) { white-space: nowrap; }
+.row td:first-child, td[data-testid="phone"], td[data-label]:not([data-label="予算"]), .pickup { white-space: nowrap; }
+/* お名前は 10 文字までなので、1 行に収まる幅を取る（前からある長い名前は折り返す） */
+@media (min-width: 1101px) { .opener { display: inline-block; min-width: 11.5em; } }
 /* 横に並びきらない幅では、1 件を折り返して積む。列の見出しは出さない */
 @media (max-width: 1100px) {
   thead { display: none; }

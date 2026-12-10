@@ -72,7 +72,7 @@ defineExpose({ prepare })
       <input
         v-model="values.name"
         name="name"
-        maxlength="40"
+        maxlength="10"
         @input="emit('typed', 'name')"
       >
     </label>

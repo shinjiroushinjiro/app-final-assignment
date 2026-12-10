@@ -141,9 +141,9 @@ describe('登録の欄: 入力の動き', () => {
     expect(phone.value).toBe('09012345678999')
   })
 
-  it('欄の長さの上限を付けている（名前 40・電話番号 20）', () => {
+  it('欄の長さの上限を付けている（名前 10・電話番号 20）', () => {
     const { name, phone } = open()
-    expect(name.maxLength).toBe(40)
+    expect(name.maxLength).toBe(10)
     expect(phone.maxLength).toBe(20)
   })
 })

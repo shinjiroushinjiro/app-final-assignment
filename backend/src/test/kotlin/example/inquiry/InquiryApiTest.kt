@@ -217,7 +217,7 @@ class InquiryApiTest {
             """{}""" to "電話番号を入力してください",
             """{"phone":"abc"}""" to "電話番号は、数字とハイフンだけで入力してください",
             """{"phone":"090"}""" to "電話番号の数字は、10〜11 けたで入力してください",
-            """{"phone":"09000000000","name":"${"あ".repeat(41)}"}""" to "お名前は 40 文字までです",
+            """{"phone":"09000000000","name":"${"あ".repeat(11)}"}""" to "お名前は 10 文字までです",
             """{"phone":null}""" to "電話番号を入力してください",
         )
         for ((body, message) in cases) {
@@ -609,7 +609,7 @@ class InquiryApiTest {
         val before = addOne()
         val cases = listOf(
             body(1, full - "phone") to "電話番号を入力してください",
-            body(1, full + ("name" to "あ".repeat(41))) to "お名前は 40 文字までです",
+            body(1, full + ("name" to "あ".repeat(11))) to "お名前は 10 文字までです",
             body(1, full + ("requestDetail" to "あ".repeat(101))) to "用件は 100 文字までです",
             body(1, full + ("budget" to "あ".repeat(21))) to "予算は 20 文字までです",
             body(1, full + ("pickupTime" to "あ".repeat(21))) to "受取の時刻は 20 文字までです",
