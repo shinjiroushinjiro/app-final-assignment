@@ -5,6 +5,29 @@ export function toHalfWidth(text: string): string {
   return text.normalize('NFKC').replace(/[‐‑‒–—―−ー]/g, '-')
 }
 
+/** 電話番号の数字は、多くても 11 けた（裏側の決まりと同じ）。 */
+export const PHONE_DIGITS_MAX = 11
+
+export const countDigits = (text: string) => toHalfWidth(text).replace(/[^0-9]/g, '').length
+
+// 区切り方が番号の頭で決まるものだけ、ハイフンを入れる（ほかの固定電話は地域で区切りが違うので、打ったまま）
+const PHONE_GROUPS: [RegExp, number[]][] = [
+  [/^0800/, [4, 3, 4]],
+  [/^0120/, [4, 3, 3]],
+  [/^0[5789]0/, [3, 4, 4]], // 携帯など
+  [/^0[36]/, [2, 4, 4]], // 東京・大阪
+]
+
+/** 電話番号を半角にして、区切り方が分かるものは 090-0000-0000 の形にする。数字は削らない。 */
+export function formatPhone(text: string): string {
+  const half = toHalfWidth(text)
+  const digits = half.replace(/-/g, '')
+  const groups = PHONE_GROUPS.find(([head]) => head.test(digits))?.[1]
+  if (!groups || !/^[0-9]+$/.test(digits) || digits.length > groups.reduce((a, b) => a + b)) return half
+  let start = 0
+  return groups.map((size) => digits.slice(start, (start += size))).filter(Boolean).join('-')
+}
+
 /** 今日の日付（日本時間。例: 2026-12-10）。見る人の PC の時計の地域に左右されない。 */
 export function todayInJapan(now: Date = new Date()): string {
   return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo' }).format(now)

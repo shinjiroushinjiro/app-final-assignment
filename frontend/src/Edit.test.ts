@@ -213,6 +213,19 @@ describe('画面: 書き足し', () => {
     await vi.waitFor(() => expect(document.activeElement?.getAttribute('name')).toBe('memo'))
   })
 
+  it('「メモをやめる」は欄を閉じるだけで、打った文は残して送る', async () => {
+    const v = await openEdit(record({ ...full, memo: '青い花は避ける' }), json(record({ ...full, version: 2 })))
+    v.click('write-memo')
+    await vi.waitFor(() => expect(v.has('textarea[name="memo"]')).toBe(false))
+    expect(v.text('write-memo')).toContain('中身は残っています')
+    v.click('write-memo')
+    await vi.waitFor(() => expect(v.element.querySelector<HTMLTextAreaElement>('textarea[name="memo"]')?.value).toBe('青い花は避ける'))
+    v.click('write-memo')
+    v.click('submit')
+    await v.closed()
+    expect(v.sent(1)).toMatchObject({ memo: '青い花は避ける' })
+  })
+
   it('メモがあれば欄が出ている。受けた日時は直した時だけ送る', async () => {
     const v = await openEdit(record({ ...full, memo: '青い花は避ける\n夕方に連絡' }), json(record({ ...full, version: 2 })))
     expect(v.element.querySelector<HTMLTextAreaElement>('textarea[name="memo"]')?.value).toBe('青い花は避ける\n夕方に連絡')

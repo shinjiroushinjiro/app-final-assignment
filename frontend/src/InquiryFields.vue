@@ -7,7 +7,9 @@ import CardField from './CardField.vue'
 import FollowUpFields from './FollowUpFields.vue'
 import MemoField from './MemoField.vue'
 import TimePicker from './TimePicker.vue'
-import { METHOD_LABELS, todayInJapan, toHalfWidth, WAY_LABELS } from './text'
+import {
+  countDigits, formatPhone, METHOD_LABELS, PHONE_DIGITS_MAX, todayInJapan, toHalfWidth, WAY_LABELS,
+} from './text'
 
 const values = defineModel<InquiryInput>('values', { required: true })
 defineProps<{ disabled?: boolean; phoneRequiredOnly?: boolean }>()
@@ -20,7 +22,24 @@ const addressDropped = computed(() => values.value.receiveWay !== 'DELIVERY'
   && [values.value.postalCode, values.value.prefecture, values.value.city, values.value.building].some((v) => v !== ''))
 
 function fixPhone() {
-  values.value.phone = toHalfWidth(values.value.phone)
+  values.value.phone = formatPhone(values.value.phone)
+}
+
+/** 打つたびにハイフンを入れる。12 けた目は受け付けない（貼り付けた長い番号は削らず、そのまま見せて裏側が断る）。 */
+function onPhone(event: Event) {
+  if ((event as InputEvent).isComposing) return // 日本語入力の変換中は、触らない
+  const input = event.target as HTMLInputElement
+  const typed = input.value
+  const digits = countDigits(typed)
+  if (digits > PHONE_DIGITS_MAX && digits - countDigits(values.value.phone) === 1) {
+    input.value = values.value.phone
+    return
+  }
+  // 途中を直している時は、カーソルが飛ばないように、打ったままにする
+  const atEnd = input.selectionStart === null || input.selectionStart === typed.length
+  values.value.phone = atEnd ? formatPhone(typed) : typed
+  input.value = values.value.phone
+  emit('typed', 'phone')
 }
 
 function fixPostal() {
@@ -29,7 +48,8 @@ function fixPostal() {
 
 /** 送る前の直しと確かめ。受取日が打ちかけなら、その欄に移って false。 */
 function prepare(): boolean {
-  fixPhone()
+  // ここではハイフンを足さない（触っていない、前の記録の番号の形を勝手に変えない）。足すのは、打った時
+  values.value.phone = toHalfWidth(values.value.phone)
   fixPostal()
   // 日付が打ちかけだと、値は空になる。そのまま送ると、日付が黙って消える
   if (dateInput.value?.validity.badInput) {
@@ -59,11 +79,13 @@ defineExpose({ prepare })
     <label>
       <span>電話番号（必ず）</span>
       <input
-        v-model="values.phone"
+        :value="values.phone"
         name="phone"
         maxlength="20"
         inputmode="tel"
-        @input="emit('typed', 'phone')"
+        placeholder="090-0000-0000"
+        @input="onPhone"
+        @compositionend="onPhone"
         @change="fixPhone"
       >
     </label>

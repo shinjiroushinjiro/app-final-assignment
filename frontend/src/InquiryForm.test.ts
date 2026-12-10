@@ -79,6 +79,29 @@ describe('登録の欄: 入力の動き', () => {
     await vi.waitFor(() => expect(phone.value).toBe('090-1234-5678'))
   })
 
+  it('携帯などの番号は、打つそばからハイフンが入る。12 けた目は入らない', () => {
+    const { phone } = open()
+    let typed = ''
+    for (const digit of '090123456789') {
+      typed = phone.value + digit
+      type(phone, typed)
+    }
+    expect(phone.value).toBe('090-1234-5678')
+    expect(phone.placeholder).toBe('090-0000-0000')
+  })
+
+  it('区切りが番号の頭で決まらない固定電話は、打ったまま。長い番号の貼り付けは削らない', () => {
+    const { phone } = open()
+    type(phone, '0422-12-3456')
+    expect(phone.value).toBe('0422-12-3456')
+    type(phone, '')
+    type(phone, '0312345678')
+    expect(phone.value).toBe('03-1234-5678')
+    type(phone, '')
+    type(phone, '09012345678999')
+    expect(phone.value).toBe('09012345678999')
+  })
+
   it('欄の長さの上限を付けている（名前 40・電話番号 20）', () => {
     const { name, phone } = open()
     expect(name.maxLength).toBe(40)
@@ -128,7 +151,7 @@ describe('登録の欄: 保存', () => {
       expect(pick<HTMLButtonElement>(view.element, `[data-testid="${id}"]`).disabled).toBe(true)
     }
     const body = JSON.parse((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body as string)
-    expect(body).toEqual({ name: '', phone: '09000000000', requestDetail: '花束', budget: '3000', pickupDate: '2027-01-05' })
+    expect(body).toEqual({ name: '', phone: '090-0000-0000', requestDetail: '花束', budget: '3000', pickupDate: '2027-01-05' })
   })
 
   it('返事を待つ間は「保存中…」で押せない。連打しても 1 回だけ送る', async () => {

@@ -383,27 +383,29 @@ defineExpose({ requestClose })
       </button>
     </div>
 
-    <div class="actions bottom">
-      <button
-        type="button"
-        :class="{ primary: !consultingNow }"
-        :disabled="saving || reloading || gone"
-        data-testid="submit"
-        @click="submit(false)"
-      >
-        {{ saving ? '保存中…' : '保存' }}
-      </button>
-      <button
-        v-if="canConsult"
-        type="button"
-        class="consult"
-        :class="{ now: consultingNow }"
-        :disabled="saving || reloading || gone"
-        data-testid="submit-consult"
-        @click="submit(true)"
-      >
-        {{ consultingNow ? '相談中のまま保存' : '相談中で保存' }}
-      </button>
+    <div class="bottom">
+      <div class="actions">
+        <button
+          type="button"
+          :class="{ primary: !consultingNow }"
+          :disabled="saving || reloading || gone"
+          data-testid="submit"
+          @click="submit(false)"
+        >
+          {{ saving ? '保存中…' : '保存' }}
+        </button>
+        <button
+          v-if="canConsult"
+          type="button"
+          class="consult"
+          :class="{ now: consultingNow }"
+          :disabled="saving || reloading || gone"
+          data-testid="submit-consult"
+          @click="submit(true)"
+        >
+          {{ consultingNow ? '相談中のまま保存' : '相談中で保存' }}
+        </button>
+      </div>
       <button
         type="button"
         class="cancel"
@@ -418,14 +420,18 @@ defineExpose({ requestClose })
 
 <style scoped>
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px; margin: 10px 0; }
-.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
-.need { margin: 0; font-weight: bold; }
+/* 保存のボタンは真ん中。案内の文は上の行、「やめる」は右 */
+.top { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-bottom: 12px; }
+.need { align-self: stretch; margin: 0; font-weight: bold; }
+.bottom { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; }
+.bottom > * { grid-row: 1; }
+.bottom .actions { grid-column: 2; }
 .wide { grid-column: 1 / -1; }
 .wide label > span { display: block; margin-bottom: 4px; font-size: 0.85em; color: var(--sub); }
 .received { display: flex; align-items: center; gap: 10px; margin: 0; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .bottom { margin-top: 14px; }
-.bottom .cancel { margin-left: auto; }
+.bottom .cancel { grid-column: 3; justify-self: end; }
 .consult { background: var(--consult); font-weight: bold; }
 .consult.now { border: 3px solid var(--main); }
 .discard { margin-top: 12px; padding: 10px 14px; border: 1px solid var(--button-line); border-radius: 12px; background: var(--soft); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

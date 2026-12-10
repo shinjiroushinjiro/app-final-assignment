@@ -227,25 +227,27 @@ function cancel() {
       </button>
     </div>
 
-    <div class="actions bottom">
-      <button
-        type="button"
-        class="primary"
-        :disabled="saving"
-        data-testid="submit"
-        @click="submit(false)"
-      >
-        {{ saving ? '保存中…' : '登録' }}
-      </button>
-      <button
-        type="button"
-        class="consult"
-        :disabled="saving"
-        data-testid="submit-consult"
-        @click="submit(true)"
-      >
-        相談中で登録
-      </button>
+    <div class="bottom">
+      <div class="actions">
+        <button
+          type="button"
+          class="primary"
+          :disabled="saving"
+          data-testid="submit"
+          @click="submit(false)"
+        >
+          {{ saving ? '保存中…' : '登録' }}
+        </button>
+        <button
+          type="button"
+          class="consult"
+          :disabled="saving"
+          data-testid="submit-consult"
+          @click="submit(true)"
+        >
+          相談中で登録
+        </button>
+      </div>
       <!-- 押し間違えないよう、登録のボタンから離して右に置く -->
       <button
         type="button"
@@ -261,12 +263,16 @@ function cancel() {
 
 <style scoped>
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px; margin: 10px 0; }
-.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
-.receiver { margin: 0; }
+/* 登録の 2 つのボタンは真ん中。「受けた人」は左、「やめる」は右 */
+.top, .bottom { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; }
+.top { margin-bottom: 12px; }
+.top > *, .bottom > * { grid-row: 1; }
+.receiver { grid-column: 1; margin: 0; }
+.top .actions, .bottom .actions { grid-column: 2; }
 .candidates { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 42px; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .bottom { margin-top: 14px; }
-.bottom .cancel { margin-left: auto; }
+.bottom .cancel { grid-column: 3; justify-self: end; }
 .consult { background: var(--consult); font-weight: bold; }
 .discard { margin-top: 12px; padding: 10px 14px; border: 1px solid var(--button-line); border-radius: 12px; background: var(--soft); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .discard p { flex-basis: 100%; margin: 0; }

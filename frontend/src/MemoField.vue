@@ -1,5 +1,6 @@
 <script setup lang="ts">
-// ふだんのメモ。「なし」を押すと、すぐ下に記入欄が出て、打てる。文を全部消せば、メモなしになる。
+// ふだんのメモ。「なし」を押すと、すぐ下に記入欄が出て打てる。「メモをやめる」は欄を閉じるだけで、
+// 打った文は消さない（間違って押しても困らないように）。消したい時は、文を消す。
 import { nextTick, ref, watch } from 'vue'
 
 const memo = defineModel<string>({ required: true })
@@ -7,18 +8,29 @@ const memo = defineModel<string>({ required: true })
 const open = ref(memo.value !== '')
 const area = ref<HTMLTextAreaElement | null>(null)
 
-// 読み直しなどで中身が入ったら、開く（打っている途中で空にしても、閉じない）
-watch(memo, (value) => {
-  if (value !== '') open.value = true
+// 読み直しなどで中身が入ったら、開く
+watch(memo, (value, before) => {
+  if (value !== '' && before === '') open.value = true
 })
 
-function write() {
-  open.value = true
-  void nextTick(() => area.value?.focus())
+function toggle() {
+  open.value = !open.value
+  if (open.value) void nextTick(() => area.value?.focus())
 }
 </script>
 
 <template>
+  <div>
+    <span class="label">メモ</span>
+    <button
+      type="button"
+      data-testid="write-memo"
+      :aria-expanded="open"
+      @click="toggle"
+    >
+      {{ open ? 'メモをやめる' : memo ? 'メモを開く（中身は残っています）' : 'なし（押すと書けます）' }}
+    </button>
+  </div>
   <label
     v-if="open"
     class="memo"
@@ -32,16 +44,6 @@ function write() {
       maxlength="500"
     />
   </label>
-  <div v-else>
-    <span class="label">メモ</span>
-    <button
-      type="button"
-      data-testid="write-memo"
-      @click="write"
-    >
-      なし（押すと書けます）
-    </button>
-  </div>
 </template>
 
 <style scoped>
