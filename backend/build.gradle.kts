@@ -21,6 +21,8 @@ repositories {
 dependencies {
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.jetbrains.kotlin:kotlin-reflect")
+    // ログインの守り（Spring Security、Apache-2.0）。版は Spring Boot の管理に任せる
+    implementation("org.springframework.boot:spring-boot-starter-security")
 
     // データベース: DB への接続（jdbc）と、表を SQL のファイルで作る道具（Flyway）
     implementation("org.springframework.boot:spring-boot-starter-jdbc")

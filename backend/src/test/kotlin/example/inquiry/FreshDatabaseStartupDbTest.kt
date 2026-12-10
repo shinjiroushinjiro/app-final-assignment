@@ -47,10 +47,23 @@ class FreshDatabaseStartupDbTest {
             TestDatabase.requireTestDatabase(context.environment.getProperty("spring.datasource.url"))
         }
 
-        assertEquals(listOf("inquiries"), tablesIn(TestDatabase.NAME))
+        assertEquals(listOf("inquiries", "login_password"), tablesIn(TestDatabase.NAME))
         assertEquals(listOf("flyway_schema_history"), tablesIn(TestDatabase.META))
         val applied = TestDatabase.adminQuery("SELECT COUNT(*) FROM `${TestDatabase.META}`.flyway_schema_history WHERE success = 1") { it.getInt(1) }
-        assertEquals(5, applied)
+        assertEquals(6, applied)
+    }
+
+    @Test
+    fun `パスワードの値は、1 件だけ保存でき、後から上書きされない`() {
+        TestDatabase.resetToEmpty()
+        start().use { context ->
+            TestDatabase.requireTestDatabase(context.environment.getProperty("spring.datasource.url"))
+            val store = context.getBean(PasswordStore::class.java)
+            assertEquals(null, store.find())
+            assertTrue(store.create("first-dummy-value"))
+            assertTrue(!store.create("second-dummy-value"))
+            assertEquals("first-dummy-value", store.find())
+        }
     }
 
     @Test
@@ -59,7 +72,7 @@ class FreshDatabaseStartupDbTest {
         start().use { }
         start().use { }
         val rows = TestDatabase.adminQuery("SELECT COUNT(*) FROM `${TestDatabase.META}`.flyway_schema_history") { it.getInt(1) }
-        assertEquals(5, rows)
+        assertEquals(6, rows)
     }
 
     @Test
@@ -94,7 +107,7 @@ class FreshDatabaseStartupDbTest {
             }
         }
         // 断られた後も、履歴と表は無事
-        assertEquals(listOf("inquiries"), tablesIn(TestDatabase.NAME))
+        assertEquals(listOf("inquiries", "login_password"), tablesIn(TestDatabase.NAME))
         assertTrue(tablesIn(TestDatabase.META).contains("flyway_schema_history"))
     }
 }
