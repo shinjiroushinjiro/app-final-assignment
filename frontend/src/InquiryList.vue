@@ -218,7 +218,7 @@ function statusOf(status: InquiryStatus) {
             </tr>
             <!-- 行のどこを押しても開く。キーボードでは、名前のボタンで開く（その押下も、行に届く） -->
             <tr
-              :class="['row', `r-${statusOf(item.status).css}`, { open: openId === item.id }]"
+              :class="['row', `r-${statusOf(item.status).css}`, { open: openId === item.id, late: dueLabel(item, today) === '期限切れ', today: dueLabel(item, today) === '今日' }]"
               data-testid="row"
               @click="toggle(item.id)"
             >
@@ -270,11 +270,15 @@ function statusOf(status: InquiryStatus) {
                 class="pickup"
                 data-head="受取日時"
               >
-                <!-- 期限切れは、日付の上に半透明で重ねる（横に並べると、右の欄との間が空くため） -->
-                <span class="when">
+                <!-- 今日は受取日時に赤の下線。過ぎたら、札と受取日時の赤枠に強める。
+                     言葉は画面に出さず（欄の間が空くため）、読み上げと、合わせた時の説明に残す -->
+                <span
+                  class="when"
+                  :title="dueLabel(item, today) ? (dueLabel(item, today) === '今日' ? '今日が受取日です' : '受取日を過ぎています') : undefined"
+                >
                   <strong
                     v-if="dueLabel(item, today)"
-                    :class="['due', { over: dueLabel(item, today) === '期限切れ' }]"
+                    class="sr-only"
                     data-testid="due"
                   >{{ dueLabel(item, today) }}</strong>
                   {{ formatPickup(item.pickupDate, item.pickupTime) }}
@@ -470,10 +474,11 @@ function statusOf(status: InquiryStatus) {
 .tabs { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px; margin: 14px 0 0; }
 .tab { padding: 6px 14px; border-bottom: 0; border-radius: 10px 10px 0 0; background: var(--soft); }
 .tab[aria-pressed="true"] { background: var(--main); border-color: var(--main); color: #fff; font-weight: bold; }
-.due { margin-right: 6px; padding: 1px 8px; border: 2px solid var(--unpaid-text); border-radius: 6px; color: var(--unpaid-text); white-space: nowrap; }
+.today .when { text-decoration: underline 2px var(--unpaid-text); text-underline-offset: 5px; }
 .when { position: relative; display: inline-block; }
-/* 下の日付が読めるように、地は付けず、文字と枠を半透明にする */
-.due.over { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-6deg); margin: 0; opacity: 0.55; pointer-events: none; }
+.late .badge, .late .when { border: 2px solid var(--unpaid-text); border-radius: 6px; }
+.late .when { padding: 2px 6px; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .fold td { background: var(--head); padding: 4px 10px; }
 .fold button { border: 0; background: transparent; }
 .list { border: 3px solid var(--main); border-radius: 0 10px 10px 10px; background: var(--panel); min-height: 80px; }
