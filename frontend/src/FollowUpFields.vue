@@ -16,10 +16,8 @@ const callMemo = defineModel<string>('callMemo', { required: true })
       <option :value="true">電話する</option>
     </select>
   </label>
-  <label
-    v-if="callRequested"
-    class="memo"
-  >
+  <!-- メモは「こちらから電話」の右の空いた所に出す（横いっぱいにすると、下の「メモ」との間が大きく空く） -->
+  <label v-if="callRequested">
     <span class="label">こちらから電話するメモ（空でもよい）</span>
     <textarea
       v-model="callMemo"
@@ -33,6 +31,5 @@ const callMemo = defineModel<string>('callMemo', { required: true })
 
 <style scoped>
 .label { display: block; margin-bottom: 4px; font-size: 0.85em; color: var(--sub); }
-.memo { grid-column: 1 / -1; }
 textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: #fefffd; font: inherit; color: inherit; resize: vertical; }
 </style>

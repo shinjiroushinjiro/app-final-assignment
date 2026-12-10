@@ -520,6 +520,13 @@ dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
   .row td { padding: 0; border: 0; }
   td[data-label]::before { content: attr(data-label) ": "; font-size: 0.85em; color: var(--sub); } /* 見出しが無いので、何の値かを添える */
 }
+/* スマホの幅では、1 行目を「状態とお名前」にそろえる（長い名前が下の段に落ちて、札と高さがずれないように） */
+@media (max-width: 700px) {
+  .row td[data-head="お名前"] { flex: 1 1 0; min-width: 6em; }
+  .row td[data-testid="phone"] { flex-basis: 100%; }
+  /* 長い名前が 2 行になっても、札は 1 行目にそろえる（ふつうのボタンは、最後の行にそろってしまう） */
+  .opener { display: inline-flex; align-items: baseline; gap: 0.3em; min-height: 0; } /* 押す所は行の全体なので、低くてよい */
+}
 .badge { display: inline-block; padding: 2px 10px; border-radius: 6px; font-weight: bold; text-align: center; }
 .s-hold { background: var(--hold); }
 .s-consult { background: var(--consult); }
