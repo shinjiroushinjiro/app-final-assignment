@@ -150,9 +150,16 @@ async function reload() {
 }
 
 function close() {
-  if (pending) emit('abandon', pending)
-  else emit('closed')
-  afterClose?.()
+  const next = afterClose
+  if (pending) {
+    // 次の欄を開くと知らせが消えるので、先に開いてから、知らせを出してもらう
+    const sent = pending
+    next?.()
+    emit('abandon', sent)
+  } else {
+    emit('closed')
+    next?.()
+  }
 }
 
 function keepEditing() {

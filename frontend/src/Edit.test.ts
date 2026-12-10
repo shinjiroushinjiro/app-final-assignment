@@ -169,6 +169,19 @@ describe('画面: 書き足し', () => {
     await vi.waitFor(() => expect(v.fetchMock).toHaveBeenCalledTimes(3))
   })
 
+  it('保存中に「＋ 登録」へ移っても、「保存できたか分かりません」の知らせは消えない', async () => {
+    const slow = new Promise<Response>(() => {})
+    const v = await openEdit(record(), slow)
+    type(v.input('budget'), '3000円')
+    v.click('submit')
+    v.click('open-form')
+    await v.shown('drop')
+    v.click('drop')
+    await vi.waitFor(() => expect(v.has('input[name="requestDetail"]')).toBe(false))
+    expect(v.has('input[name="phone"]')).toBe(true)
+    expect(v.text('notice')).toContain('保存できたか分かりません')
+  })
+
   it('書きかけがある時にやめると確認し、「続ける」で元の欄に戻る。Esc でも同じ', async () => {
     const v = await openEdit()
     v.input('budget').focus()
