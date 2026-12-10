@@ -144,6 +144,10 @@ object InquiryValidation {
         )
     }
 
+    /** 使う人の名前（前後の空白を除いた後の値）の誤り。無ければ null。 */
+    fun staffNameError(name: String): String? =
+        if (name.isEmpty()) "名前を入力してください" else textError("名前", name, NAME_MAX)
+
     private fun phoneError(phone: String): String? {
         if (phone.isEmpty()) return "電話番号を入力してください"
         if (phone.length > PHONE_MAX) return "電話番号が長すぎます"

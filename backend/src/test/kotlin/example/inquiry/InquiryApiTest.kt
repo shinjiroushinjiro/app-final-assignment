@@ -35,7 +35,9 @@ class InMemoryInquiryStore : InquiryStore {
 
     override fun add(new: NewInquiry, receivedAt: LocalDateTime): Inquiry {
         failure?.let { throw it }
-        val saved = Inquiry(items.size + 1L, new.customerName, new.phone, InquiryStatus.ON_HOLD, receivedAt)
+        val saved = Inquiry(
+            items.size + 1L, new.customerName, new.phone, InquiryStatus.ON_HOLD, receivedAt, receivedBy = new.receivedBy,
+        )
         items.add(saved)
         return saved
     }

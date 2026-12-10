@@ -25,6 +25,7 @@ function server(state: 'SETUP' | 'LOGGED_OUT' | 'LOGGED_IN') {
     }
     if (path === '/api/logout') { s.state = 'LOGGED_OUT'; return empty() }
     if (s.expired) return json({ message: 'ログインしてください' }, 401)
+    if (path === '/api/staff') return json([{ id: 1, name: '花村', manager: true }, { id: 2, name: '森', manager: false }])
     return init.method === 'GET' ? json([]) : json({ message: 'x' }, 500)
   }))
   return s

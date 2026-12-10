@@ -47,10 +47,34 @@ class FreshDatabaseStartupDbTest {
             TestDatabase.requireTestDatabase(context.environment.getProperty("spring.datasource.url"))
         }
 
-        assertEquals(listOf("inquiries", "login_password"), tablesIn(TestDatabase.NAME))
+        assertEquals(listOf("inquiries", "login_password", "staff"), tablesIn(TestDatabase.NAME))
         assertEquals(listOf("flyway_schema_history"), tablesIn(TestDatabase.META))
         val applied = TestDatabase.adminQuery("SELECT COUNT(*) FROM `${TestDatabase.META}`.flyway_schema_history WHERE success = 1") { it.getInt(1) }
-        assertEquals(6, applied)
+        assertEquals(7, applied)
+    }
+
+    @Test
+    fun `使う人は、本物の DB でも 5 人まで。店長は消えない。濁点の違う名前は別の名前`() {
+        TestDatabase.resetToEmpty()
+        start().use { context ->
+            TestDatabase.requireTestDatabase(context.environment.getProperty("spring.datasource.url"))
+            val staff = context.getBean(StaffStore::class.java)
+            assertEquals(listOf("花村", "森"), staff.list().map { it.name })
+            assertTrue(staff.add("はし"))
+            assertTrue(staff.add("ばし"))
+            assertTrue(staff.add("海野"))
+            assertTrue(!staff.add("六人目"))
+            val manager = staff.list().first { it.manager }
+            assertTrue(!staff.delete(manager.id))
+            assertFailsWith<DataAccessException> { staff.rename(staff.list()[1].id, "花村") }
+            assertTrue(staff.delete(staff.list()[1].id))
+            assertTrue(staff.add("六人目"), "空いた席に足せる")
+            assertEquals(5, staff.list().size)
+
+            val inquiries = context.getBean(InquiryStore::class.java)
+            val saved = inquiries.add(NewInquiry(null, "000-0000-0000", "海野"), java.time.LocalDateTime.of(2026, 12, 10, 9, 0))
+            assertEquals("海野", inquiries.find(saved.id)?.receivedBy)
+        }
     }
 
     @Test
@@ -72,7 +96,7 @@ class FreshDatabaseStartupDbTest {
         start().use { }
         start().use { }
         val rows = TestDatabase.adminQuery("SELECT COUNT(*) FROM `${TestDatabase.META}`.flyway_schema_history") { it.getInt(1) }
-        assertEquals(6, rows)
+        assertEquals(7, rows)
     }
 
     @Test
@@ -107,7 +131,7 @@ class FreshDatabaseStartupDbTest {
             }
         }
         // 断られた後も、履歴と表は無事
-        assertEquals(listOf("inquiries", "login_password"), tablesIn(TestDatabase.NAME))
+        assertEquals(listOf("inquiries", "login_password", "staff"), tablesIn(TestDatabase.NAME))
         assertTrue(tablesIn(TestDatabase.META).contains("flyway_schema_history"))
     }
 }
