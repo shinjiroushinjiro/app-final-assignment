@@ -182,6 +182,19 @@ describe('画面: 書き足し', () => {
     expect(v.text('notice')).toContain('保存できたか分かりません')
   })
 
+  it('完了の返事を待つ間はボタンが「保存中…」になる。その間に開いた登録の欄から、カーソルを奪わない', async () => {
+    let reply: (response: Response) => void = () => {}
+    const v = await openList(record(accepted), new Promise<Response>((resolve) => { reply = resolve }))
+    v.click('complete')
+    await vi.waitFor(() => expect(v.text('complete').trim()).toBe('保存中…'))
+    v.click('open-form')
+    await vi.waitFor(() => expect(document.activeElement).toBe(v.input('name')))
+    reply(json(record({ ...accepted, status: 'UNPAID', version: 2 })))
+    await v.shown('unpaid-note')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(document.activeElement).toBe(v.input('name'))
+  })
+
   it('完了した記録の支払いを「まだ」にすると、未払いになると先に知らせる', async () => {
     const v = await openEdit(record({ ...accepted, status: 'DONE', paid: true }))
     expect(v.text('need')).toContain('「完了」のまま')

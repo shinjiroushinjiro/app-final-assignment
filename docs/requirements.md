@@ -215,15 +215,19 @@ app-final-assignment/
 ├── CLAUDE.md
 ├── README.md
 ├── .claude/        （作業の守りの設定）
+├── .github/workflows/ （自動の確認 CI）
 ├── mock/
 │   └── index.html  （画面の見本。架空のデータ）
 ├── docs/
+│   ├── plan.md
 │   ├── progress.md
+│   ├── quality-review.md
+│   ├── quality-review/ （品質チェックの回ごとの記録）
 │   ├── requirements.md
 │   ├── security-check.md
 │   └── start-check.md
-├── frontend/       （画面。Vue + Vite。登録・一覧・書き足しができた）
-├── backend/        （裏側。Kotlin + Spring Boot。登録・一覧・書き足しの窓口ができた。表の SQL は src/main/resources/db/migration）
+├── frontend/       （画面。Vue + Vite。登録・一覧・書き足し・完了ができた）
+├── backend/        （裏側。Kotlin + Spring Boot。登録・一覧・書き足し・完了の窓口ができた。表の SQL は src/main/resources/db/migration）
 ├── db/init/        （データベースの最初の起動の手順。アプリ用ユーザーを作る）
 ├── docker-compose.yml  （自分の PC 用の MySQL）
 ├── .env.example    （.env の見本。ダミー値だけ）

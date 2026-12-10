@@ -197,7 +197,7 @@ function statusOf(status: InquiryStatus) {
                     :disabled="item.id === editingId || item.id === busyId"
                     @click="emit('status', item, 'complete')"
                   >
-                    {{ item.paid ? '完了' : '完了（未支払い）' }}
+                    {{ item.id === busyId ? '保存中…' : item.paid ? '完了' : '完了（未支払い）' }}
                   </button>
                   <button
                     type="button"
@@ -214,7 +214,7 @@ function statusOf(status: InquiryStatus) {
                     :disabled="item.id === editingId || item.id === busyId"
                     @click="emit('status', item, 'reopen')"
                   >
-                    完了を取り消す
+                    {{ item.id === busyId ? '保存中…' : '完了を取り消す' }}
                   </button>
                 </div>
                 <span
