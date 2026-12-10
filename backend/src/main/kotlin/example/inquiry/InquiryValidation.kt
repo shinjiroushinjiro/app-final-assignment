@@ -44,24 +44,25 @@ object InquiryValidation {
     // 受取日は「2026-12-24」の形だけ（DB の DATE に入る 4 けたの年）
     private val datePattern = Regex("^[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}$")
 
-    fun validate(request: InquiryRequest): ValidationResult {
-        val phone = request.phone?.trim().orEmpty()
-        val name = request.name?.trim().orEmpty()
+    /** 登録の入力を確かめる。欄の決まりは、書き足しと同じ。 */
+    fun validate(request: InquiryRequest): ValidationResult =
+        when (val checked = validateFields(request, receivedAtText = null)) {
+            is ChangeValidationResult.Invalid -> invalid(checked.message)
+            is ChangeValidationResult.Valid -> with(checked.value) {
+                ValidationResult.Valid(
+                    NewInquiry(
+                        customerName, phone, followUp = followUp, memo = memo, requestDetail = requestDetail,
+                        budget = budget, pickupDate = pickupDate, pickupTime = pickupTime, order = order,
+                    ),
+                )
+            }
+        }
 
-        phoneError(phone)?.let { return invalid(it) }
-        textError("お名前", name, NAME_MAX)?.let { return invalid(it) }
-        val callMemo = memoOf(request.callMemo)
-        val memo = memoOf(request.memo)
-        (memoError("電話のメモ", callMemo) ?: memoError("メモ", memo))?.let { return invalid(it) }
+    /** 書き足しの入力を確かめる。 */
+    fun validateChange(request: InquiryUpdateRequest): ChangeValidationResult =
+        validateFields(request, request.receivedAt)
 
-        val followUp = FollowUp(request.consulting == true, request.callRequested == true, callMemo.ifEmpty { null })
-        return ValidationResult.Valid(
-            NewInquiry(name.ifEmpty { null }, phone, followUp = followUp, memo = memo.ifEmpty { null }),
-        )
-    }
-
-    /** 書き足しの入力を確かめる。名前と電話番号の決まりは、登録と同じ。 */
-    fun validateChange(request: InquiryUpdateRequest): ChangeValidationResult {
+    private fun validateFields(request: InquiryFields, receivedAtText: String?): ChangeValidationResult {
         val phone = request.phone?.trim().orEmpty()
         val name = request.name?.trim().orEmpty()
         val detail = request.requestDetail?.trim().orEmpty()
@@ -88,7 +89,7 @@ object InquiryValidation {
         }
 
         // 受けた日時は、直す時だけ届く（未来かどうかは、時計を持つ InquiryService で確かめる）
-        val receivedAt = request.receivedAt?.let {
+        val receivedAt = receivedAtText?.let {
             parseDateTime(it) ?: return ChangeValidationResult.Invalid("受けた日時が正しくありません")
         }
 
@@ -118,7 +119,7 @@ object InquiryValidation {
         data class Invalid(val message: String) : OrderResult
     }
 
-    private fun validateOrder(request: InquiryUpdateRequest): OrderResult {
+    private fun validateOrder(request: InquiryFields): OrderResult {
         val way = request.receiveWay?.trim().orEmpty()
         val method = request.paymentMethod?.trim().orEmpty()
         val receiveWay = ReceiveWay.entries.find { it.name == way }

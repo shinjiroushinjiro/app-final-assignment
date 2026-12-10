@@ -170,16 +170,31 @@ describe('画面: 書き足し', () => {
       select(name).selectedIndex = index
       select(name).dispatchEvent(new Event('change', { bubbles: true }))
     }
-    pickAt('consulting', 1)
-    await vi.waitFor(() => expect(v.text('need')).toContain('「相談中」になります'))
     pickAt('callRequested', 1)
     await vi.waitFor(() => expect(v.text('need')).toContain('「保留」になります'))
     type(v.get<HTMLInputElement>('textarea[name="callMemo"]'), '在庫を確かめる')
     pickAt('callRequested', 0)
     await vi.waitFor(() => expect(memo()).toBeNull())
-    v.click('submit')
+    v.click('submit-consult')
     await v.closed()
     expect(v.sent(1)).toMatchObject({ consulting: true, callRequested: false, callMemo: '在庫を確かめる' })
+  })
+
+  it('相談中の記録は「相談中のまま保存」が目立つ。「保存」を押すと、相談中をやめて送る', async () => {
+    const consulting = { ...full, status: 'CONSULTING' as const, consulting: true }
+    const v = await openEdit(record(consulting), json(record({ ...full, version: 2 })))
+    expect(v.text('need')).toContain('相談中のまま保存')
+    expect(v.text('submit-consult')).toContain('相談中のまま保存')
+    expect(v.get('[data-testid="submit"]').classList.contains('primary')).toBe(false)
+    v.click('submit')
+    await v.closed()
+    expect(v.sent(1)).toMatchObject({ consulting: false })
+  })
+
+  it('完了した記録には「相談中で保存」を出さない', async () => {
+    const v = await openEdit(record({ ...full, status: 'DONE', paid: true }))
+    expect(v.has('[data-testid="submit-consult"]')).toBe(false)
+    expect(v.has('[data-testid="submit-consult-top"]')).toBe(false)
   })
 
   it('電話する記録は、行の下にメモの 1 行目が出て、開くと全部読める', async () => {
@@ -191,18 +206,18 @@ describe('画面: 書き足し', () => {
     expect(v.has('[data-testid="need-row"]')).toBe(false)
   })
 
-  it('「書く」でメモの欄が出る。「なし」にすると消えると知らせ、「書く」に戻せば元に戻る。受けた日時は直した時だけ送る', async () => {
+  it('「なし」を押すと、メモの欄が出てすぐ打てる', async () => {
+    const v = await openEdit(record(full))
+    expect(v.has('textarea[name="memo"]')).toBe(false)
+    v.click('write-memo')
+    await vi.waitFor(() => expect(document.activeElement?.getAttribute('name')).toBe('memo'))
+  })
+
+  it('メモがあれば欄が出ている。受けた日時は直した時だけ送る', async () => {
     const v = await openEdit(record({ ...full, memo: '青い花は避ける\n夕方に連絡' }), json(record({ ...full, version: 2 })))
-    const toggle = () => v.get<HTMLSelectElement>('select[name="memoSwitch"]')
-    const area = () => v.element.querySelector<HTMLTextAreaElement>('textarea[name="memo"]')
-    expect(toggle().value).toBe('write')
+    expect(v.element.querySelector<HTMLTextAreaElement>('textarea[name="memo"]')?.value).toBe('青い花は避ける\n夕方に連絡')
     expect(v.text('memo-line')).toContain('青い花は避ける')
     expect(v.text('memo-line')).not.toContain('夕方に連絡')
-    choose(toggle(), 'none')
-    await v.shown('memo-dropped')
-    expect(area()).toBeNull()
-    choose(toggle(), 'write')
-    await vi.waitFor(() => expect(area()?.value).toBe('青い花は避ける\n夕方に連絡'))
     expect(v.has('input[name="receivedAt"]')).toBe(false)
     v.click('fix-received')
     await vi.waitFor(() => expect(document.activeElement).toBe(v.input('receivedAt')))
@@ -372,7 +387,7 @@ describe('画面: 書き足し', () => {
     v.click('open-form')
     await v.shown('drop')
     v.click('drop')
-    await vi.waitFor(() => expect(v.has('input[name="requestDetail"]')).toBe(false))
+    await vi.waitFor(() => expect(v.has('form[aria-label="編集・書き足し"]')).toBe(false))
     expect(v.has('input[name="phone"]')).toBe(true)
     expect(v.text('notice')).toContain('保存できたか分かりません')
   })
@@ -394,7 +409,7 @@ describe('画面: 書き足し', () => {
     v.click('open-form')
     await v.shown('drop')
     v.click('drop')
-    await vi.waitFor(() => expect(v.has('input[name="requestDetail"]')).toBe(false))
+    await vi.waitFor(() => expect(v.has('form[aria-label="編集・書き足し"]')).toBe(false))
     await vi.waitFor(() => expect(document.activeElement).toBe(v.input('name')))
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(document.activeElement).toBe(v.input('name'))

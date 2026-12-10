@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from 'vue'
-import { ApiError, MESSAGE_FAILED, registerInquiry, UncertainError, type Inquiry, type Staff } from './api'
-import FollowUpFields from './FollowUpFields.vue'
-import MemoField from './MemoField.vue'
+import { computed, nextTick, onMounted, reactive, ref } from 'vue'
+import {
+  ApiError, blankInput, MESSAGE_FAILED, registerInquiry, UncertainError, type Inquiry, type InquiryInput, type Staff,
+} from './api'
+import InquiryFields from './InquiryFields.vue'
 import { suggest, type Contact } from './suggest'
-import { toHalfWidth } from './text'
 
 // 左上で選んでいる使う人。保存の前に、切り替え忘れに気づけるように、欄に出す
 // history は、過去の名前と電話番号を呼び出すための、今の一覧
@@ -17,43 +17,32 @@ const emit = defineEmits<{
   abandon: [pending: Promise<unknown>] // 返事を待つ間に閉じた（保存されるかもしれない）
 }>()
 
-const name = ref('')
-const phone = ref('')
-const consulting = ref(false)
-const callRequested = ref(false)
-const callMemo = ref('')
-const memo = ref('')
+const values = ref<InquiryInput>(reactive(blankInput()))
 const saving = ref(false) // 保存の返事を待っている間（もう一度押せなくする）
 const message = ref('')
 const askDiscard = ref(false)
-const nameInput = ref<HTMLInputElement | null>(null)
-const phoneInput = ref<HTMLInputElement | null>(null)
+const form = ref<HTMLFormElement | null>(null)
+const fields = ref<InstanceType<typeof InquiryFields> | null>(null)
 const keepButton = ref<HTMLButtonElement | null>(null)
 
 let pending: Promise<Inquiry> | null = null // 送って、返事を待っている登録
 let lastInput: HTMLElement | null = null // 直前にいた欄（確認を閉じた後に戻る）
 
 // 書きかけ（打ったが、まだ保存していない）
-const dirty = computed(() =>
-  name.value !== '' || phone.value !== '' || consulting.value || callRequested.value || callMemo.value !== '' || memo.value !== '')
+const dirty = computed(() => JSON.stringify(values.value) !== JSON.stringify(blankInput()))
 
-onMounted(() => nameInput.value?.focus())
+const field = (name: string) => form.value?.querySelector<HTMLElement>(`[name="${name}"]`)
+onMounted(() => field('name')?.focus())
 
 const typing = ref<'name' | 'phone'>('name') // 最後に打った欄
-const candidates = computed(() => suggest(props.history ?? [], typing.value, { name: name.value, phone: phone.value }))
-const form = ref<HTMLFormElement | null>(null)
+const candidates = computed(() => suggest(props.history ?? [], typing.value, { name: values.value.name, phone: values.value.phone }))
 
 /** 候補を押したら、名前と電話番号を入れて、次の欄へ。名前の無い記録を選んだ時は、打った名前を残す。 */
 function pickContact(contact: Contact) {
-  if (contact.name) name.value = contact.name
-  phone.value = contact.phone
+  if (contact.name) values.value.name = contact.name
+  values.value.phone = contact.phone
   typing.value = 'phone'
-  void nextTick(() => form.value?.querySelector<HTMLElement>('[name="consulting"]')?.focus())
-}
-
-/** 電話番号は、全角で打っても、半角に直す。 */
-function fixPhone() {
-  phone.value = toHalfWidth(phone.value)
+  void nextTick(() => field('requestDetail')?.focus())
 }
 
 /**
@@ -74,26 +63,22 @@ function onEnter(event: KeyboardEvent) {
   // ボタンの上の Enter はそのボタンを押し、メモの Enter は改行する
   if (!(event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement)) return
   event.preventDefault()
-  const form = event.currentTarget as HTMLFormElement
-  const fields = [...form.querySelectorAll<HTMLElement>('input, select, textarea')]
-  fields[fields.indexOf(event.target) + 1]?.focus()
+  const inputs = [...(form.value?.querySelectorAll<HTMLElement>('input, select, textarea') ?? [])]
+  inputs[inputs.indexOf(event.target) + 1]?.focus()
 }
 
-async function submit() {
+/** 登録する。consult が true なら「相談中」にする。 */
+async function submit(consult: boolean) {
   if (saving.value) return // 返事を待っている間の、もう一度は無視する
-  fixPhone()
+  if (!fields.value?.prepare()) {
+    message.value = '受取日が最後まで入っていません'
+    return
+  }
+  values.value.consulting = consult
   saving.value = true
   message.value = ''
   try {
-    pending = registerInquiry({
-      name: name.value,
-      phone: phone.value,
-      staffId: props.receiver?.id,
-      consulting: consulting.value,
-      callRequested: callRequested.value,
-      callMemo: callMemo.value,
-      memo: memo.value,
-    })
+    pending = registerInquiry({ ...values.value, staffId: props.receiver?.id })
     emit('saved', await pending)
   } catch (e) {
     if (e instanceof UncertainError) {
@@ -103,10 +88,11 @@ async function submit() {
     }
     // 入力は残したまま、理由を出す。内部の情報は出さない
     message.value = e instanceof ApiError ? e.message : MESSAGE_FAILED
-    phoneInput.value?.focus()
   } finally {
     pending = null
     saving.value = false
+    // 保存中は欄を止めているので、失敗の後は、電話番号の欄にカーソルを置く
+    if (message.value && !askDiscard.value) void nextTick(() => field('phone')?.focus())
   }
 }
 
@@ -119,7 +105,7 @@ function close() {
 /** 書きかけの確認を閉じて、直前にいた欄へ戻る。 */
 function keepEditing() {
   askDiscard.value = false
-  void nextTick(() => (lastInput ?? nameInput.value)?.focus())
+  void nextTick(() => (lastInput ?? field('name'))?.focus())
 }
 
 function rememberInput(event: FocusEvent) {
@@ -144,65 +130,69 @@ function cancel() {
     class="panel"
     novalidate
     autocomplete="off"
-    @submit.prevent="submit"
+    @submit.prevent="submit(false)"
     @keydown="onEnter"
     @focusin="rememberInput"
   >
-    <p
-      v-if="receiver !== undefined"
-      class="receiver"
-      data-testid="receiver"
-    >
-      受けた人: <strong>{{ receiver ? receiver.name : '記録されません（名前を読み込めません）' }}</strong>
-    </p>
-    <div class="grid">
-      <label>
-        <span>お名前（なくてもよい）</span>
-        <input
-          ref="nameInput"
-          v-model="name"
-          name="name"
-          maxlength="40"
-          @input="typing = 'name'"
-        >
-      </label>
-      <label>
-        <span>電話番号（必ず）</span>
-        <input
-          ref="phoneInput"
-          v-model="phone"
-          name="phone"
-          maxlength="20"
-          inputmode="tel"
-          @input="typing = 'phone'"
-          @change="fixPhone"
-        >
-      </label>
-      <!-- 候補が出ても下の欄が動かないように、場所を取っておく -->
-      <div
-        class="candidates"
-        aria-live="polite"
+    <!-- 欄が長いので、同じボタンを上と下の両方に置く -->
+    <div class="top">
+      <p
+        v-if="receiver !== undefined"
+        class="receiver"
+        data-testid="receiver"
       >
-        <template v-if="candidates.length">
-          <span class="note">過去の記録から:</span>
-          <button
-            v-for="contact in candidates"
-            :key="`${contact.name}/${contact.phone}`"
-            type="button"
-            data-testid="candidate"
-            @click="pickContact(contact)"
-          >
-            {{ contact.name || '（名前なし）' }}　{{ contact.phone }}
-          </button>
-        </template>
+        受けた人: <strong>{{ receiver ? receiver.name : '記録されません（名前を読み込めません）' }}</strong>
+      </p>
+      <div class="actions">
+        <button
+          type="button"
+          class="primary"
+          :disabled="saving"
+          data-testid="submit-top"
+          @click="submit(false)"
+        >
+          {{ saving ? '保存中…' : '登録' }}
+        </button>
+        <button
+          type="button"
+          class="consult"
+          :disabled="saving"
+          data-testid="submit-consult-top"
+          @click="submit(true)"
+        >
+          相談中で登録
+        </button>
       </div>
-      <FollowUpFields
-        v-model:consulting="consulting"
-        v-model:call-requested="callRequested"
-        v-model:call-memo="callMemo"
-      />
-      <MemoField v-model="memo" />
     </div>
+
+    <InquiryFields
+      ref="fields"
+      v-model:values="values"
+      :disabled="saving"
+      phone-required-only
+      @typed="typing = $event"
+    >
+      <template #candidates>
+        <!-- 候補が出ても下の欄が動かないように、場所を取っておく -->
+        <div
+          class="candidates"
+          aria-live="polite"
+        >
+          <template v-if="candidates.length">
+            <span class="note">過去の記録から:</span>
+            <button
+              v-for="contact in candidates"
+              :key="`${contact.name}/${contact.phone}`"
+              type="button"
+              data-testid="candidate"
+              @click="pickContact(contact)"
+            >
+              {{ contact.name || '（名前なし）' }}　{{ contact.phone }}
+            </button>
+          </template>
+        </div>
+      </template>
+    </InquiryFields>
 
     <p
       v-if="message"
@@ -237,14 +227,24 @@ function cancel() {
       </button>
     </div>
 
-    <div class="actions">
+    <div class="actions bottom">
       <button
-        type="submit"
+        type="button"
         class="primary"
         :disabled="saving"
         data-testid="submit"
+        @click="submit(false)"
       >
         {{ saving ? '保存中…' : '登録' }}
+      </button>
+      <button
+        type="button"
+        class="consult"
+        :disabled="saving"
+        data-testid="submit-consult"
+        @click="submit(true)"
+      >
+        相談中で登録
       </button>
       <!-- 押し間違えないよう、登録のボタンから離して右に置く -->
       <button
@@ -261,12 +261,13 @@ function cancel() {
 
 <style scoped>
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px; margin: 10px 0; }
-.receiver { margin: 0 0 10px; }
-.grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px 14px; }
-label > span { display: block; margin-bottom: 4px; font-size: 0.85em; color: var(--sub); }
+.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.receiver { margin: 0; }
 .candidates { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 42px; }
-.actions { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
-.actions .cancel { margin-left: auto; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.bottom { margin-top: 14px; }
+.bottom .cancel { margin-left: auto; }
+.consult { background: var(--consult); font-weight: bold; }
 .discard { margin-top: 12px; padding: 10px 14px; border: 1px solid var(--button-line); border-radius: 12px; background: var(--soft); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .discard p { flex-basis: 100%; margin: 0; }
 </style>

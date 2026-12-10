@@ -52,12 +52,9 @@ describe('登録の欄: 入力の動き', () => {
     phone.focus()
     type(phone, '09000000000')
     expect(press(phone, 'Enter')).toBe(true)
-    const last = document.querySelector<HTMLSelectElement>('select[name="memoSwitch"]')!
-    expect(document.activeElement?.getAttribute('name')).toBe('consulting')
-    press(document.activeElement as HTMLElement, 'Enter')
-    expect(document.activeElement?.getAttribute('name')).toBe('callRequested')
-    press(document.activeElement as HTMLElement, 'Enter')
-    expect(document.activeElement).toBe(last)
+    expect(document.activeElement?.getAttribute('name')).toBe('requestDetail')
+    const last = document.querySelector<HTMLSelectElement>('select[name="callRequested"]')!
+    last.focus()
     expect(press(last, 'Enter')).toBe(true)
     expect(document.activeElement).toBe(last)
     await settle()
@@ -100,6 +97,38 @@ describe('登録の欄: 保存', () => {
     await vi.waitFor(() => expect(onSaved).toHaveBeenCalledWith(saved))
     const body = JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string)
     expect(body).toEqual({ name: '花子', phone: '0900000000000' })
+  })
+
+  it('上と下の「相談中で登録」は、相談として送る', async () => {
+    for (const id of ['submit-consult', 'submit-consult-top']) {
+      const fetchMock = vi.fn().mockResolvedValue(json(saved, 201))
+      vi.stubGlobal('fetch', fetchMock)
+      const { view, phone, onSaved } = open()
+      type(phone, '09000000000')
+      pick<HTMLButtonElement>(view.element, `[data-testid="${id}"]`).click()
+      await vi.waitFor(() => expect(onSaved).toHaveBeenCalled())
+      expect(JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string).consulting).toBe(true)
+      view.unmount()
+      document.body.innerHTML = ''
+    }
+  })
+
+  it('全部の欄を打って、そのまま送れる。返事を待つ間は、欄も 4 つの登録ボタンも押せない', async () => {
+    const fetchMock = vi.fn(() => new Promise<Response>(() => {}))
+    vi.stubGlobal('fetch', fetchMock)
+    const { view, phone, submit } = open()
+    type(phone, '09000000000')
+    type(pick<HTMLInputElement>(view.element, 'input[name="requestDetail"]'), '花束')
+    type(pick<HTMLInputElement>(view.element, 'input[name="budget"]'), '3000')
+    type(pick<HTMLInputElement>(view.element, 'input[name="pickupDate"]'), '2027-01-05')
+    submit().click()
+    await vi.waitFor(() => expect(submit().disabled).toBe(true))
+    expect(pick<HTMLFieldSetElement>(view.element, 'fieldset').disabled).toBe(true)
+    for (const id of ['submit-top', 'submit-consult-top', 'submit-consult']) {
+      expect(pick<HTMLButtonElement>(view.element, `[data-testid="${id}"]`).disabled).toBe(true)
+    }
+    const body = JSON.parse((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body as string)
+    expect(body).toEqual({ name: '', phone: '09000000000', requestDetail: '花束', budget: '3000', pickupDate: '2027-01-05' })
   })
 
   it('返事を待つ間は「保存中…」で押せない。連打しても 1 回だけ送る', async () => {

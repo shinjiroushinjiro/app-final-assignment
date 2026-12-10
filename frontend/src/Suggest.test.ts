@@ -50,7 +50,7 @@ describe('登録の欄: 候補', () => {
     type(phone, '4444')
     await vi.waitFor(() => pick(view.element, '[data-testid="candidate"]'))
     pick<HTMLButtonElement>(view.element, '[data-testid="candidate"]').click()
-    await vi.waitFor(() => expect(document.activeElement?.getAttribute('name')).toBe('consulting'))
+    await vi.waitFor(() => expect(document.activeElement?.getAttribute('name')).toBe('requestDetail'))
     expect([name.value, phone.value]).toEqual(['花村二', '000-4444-5555'])
     expect(view.element.querySelector('[data-testid="candidate"]')).toBeNull()
     expect(fetchMock).not.toHaveBeenCalled()

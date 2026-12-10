@@ -332,8 +332,14 @@ async function onAbandon(pending: Promise<unknown>, close: () => void = closeFor
 .brand { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; background: var(--head); border: 1px solid var(--line); border-radius: 18px; padding: 10px 18px; margin-bottom: 12px; }
 .brand svg { width: 34px; height: 34px; flex: none; }
 .brand h1 { margin: 0; font-size: 1.15em; }
-.end { margin-left: auto; flex: none; }
-.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 10px; min-height: 42px; }
-.updated { margin-right: auto; }
+/* 右端は「名前の管理」（StaffPicker.vue）とログアウト。幅が狭くて前者が無い時は、これが右に寄る */
+.end { order: 2; flex: none; }
+@media (max-width: 700px) { .end { margin-left: auto; } }
+/* 「＋ 登録」は、電話が鳴ってすぐ押せるように、真ん中に大きく置く */
+.actions { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; min-height: 64px; }
+.actions > * { grid-row: 1; }
+.updated { grid-column: 1; }
+.actions .primary { grid-column: 2; min-width: 280px; min-height: 64px; font-size: 1.35em; font-weight: bold; }
+.actions .narrow-only { grid-column: 3; justify-self: end; }
 .notice { margin: 10px 0; padding: 10px 14px; border: 1px solid var(--button-line); border-radius: 12px; background: var(--hold); font-weight: bold; }
 </style>

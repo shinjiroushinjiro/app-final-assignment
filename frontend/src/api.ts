@@ -72,6 +72,13 @@ export interface InquiryInput {
   receivedAt?: string
 }
 
+/** 何も打っていない登録の欄。 */
+export const blankInput = (): InquiryInput => ({
+  name: '', phone: '', requestDetail: '', budget: '', pickupDate: '', pickupTime: '', receiveWay: '',
+  postalCode: '', prefecture: '', city: '', building: '', paymentMethod: '', paid: false, cardMessage: '',
+  consulting: false, callRequested: false, callMemo: '', memo: '',
+})
+
 /** 画面にそのまま出してよい、短い日本語の文を持つ失敗。 */
 export class ApiError extends Error {}
 
@@ -234,28 +241,16 @@ export const renameStaff = (id: number, name: string) => staff(`/api/staff/${id}
 export const deleteStaff = (id: number) => staff(`/api/staff/${id}`, 'DELETE')
 
 /** 登録する。名前は空でもよい。電話番号の形は、裏側が確かめる（決まりを 2 か所に持たない）。 */
-export async function registerInquiry(input: {
-  name: string
-  phone: string
-  staffId?: number
-  consulting?: boolean
-  callRequested?: boolean
-  callMemo?: string
-  memo?: string
-}): Promise<Inquiry> {
+export async function registerInquiry(
+  input: Partial<InquiryInput> & Pick<InquiryInput, 'name' | 'phone'> & { staffId?: number },
+): Promise<Inquiry> {
+  const { name, phone, staffId, ...rest } = input
+  // 打っていない欄は、送らない
+  const filled = Object.fromEntries(Object.entries(rest).filter(([, value]) => Boolean(value)))
   const response = await call('/api/inquiries', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    // 付けていないものは、送らない
-    body: JSON.stringify({
-      name: input.name,
-      phone: input.phone,
-      staffId: input.staffId,
-      consulting: input.consulting || undefined,
-      callRequested: input.callRequested || undefined,
-      callMemo: input.callMemo || undefined,
-      memo: input.memo || undefined,
-    }),
+    body: JSON.stringify({ name, phone, staffId, ...filled }),
   })
   const body: unknown = await response.json().catch(() => null)
   if (typeof body !== 'object' || body === null) throw new ApiError(MESSAGE_FAILED)

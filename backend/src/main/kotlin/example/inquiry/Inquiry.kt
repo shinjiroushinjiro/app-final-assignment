@@ -39,10 +39,13 @@ data class FollowUp(
     /** 「電話しない」に戻しても残す。 */
     val callMemo: String? = null,
 ) {
-    /** この中身で決まる状態。電話するなら保留（店が動く方を優先）、相談なら相談中。どちらでもなければ null。 */
+    /**
+     * この中身で決まる状態。相談なら相談中（折り返し電話の約束があっても）、電話するだけなら保留。
+     * どちらでもなければ null。
+     */
     fun status(): InquiryStatus? = when {
-        callRequested -> InquiryStatus.ON_HOLD
         consulting -> InquiryStatus.CONSULTING
+        callRequested -> InquiryStatus.ON_HOLD
         else -> null
     }
 }
@@ -115,9 +118,8 @@ data class InquiryChange(
     }
 }
 
-/** 画面から届く、書き足しの依頼。状態と受けた日時は読まない（利用者が決められない）。 */
-class InquiryUpdateRequest {
-    var version: Int? = null
+/** 登録と書き足しで、画面から届く欄。状態は読まない（利用者が決められない）。 */
+open class InquiryFields {
     var name: String? = null
     var phone: String? = null
     var requestDetail: String? = null
@@ -137,6 +139,11 @@ class InquiryUpdateRequest {
     var callRequested: Boolean? = null
     var callMemo: String? = null
     var memo: String? = null
+}
+
+/** 画面から届く、書き足しの依頼。 */
+class InquiryUpdateRequest : InquiryFields() {
+    var version: Int? = null
     /** 例: 2026-12-10T09:30。直す時だけ届く。 */
     var receivedAt: String? = null
 }
@@ -148,20 +155,24 @@ data class NewInquiry(
     val receivedBy: String? = null,
     val followUp: FollowUp = FollowUp(),
     val memo: String? = null,
-)
+    val requestDetail: String? = null,
+    val budget: String? = null,
+    val pickupDate: LocalDate? = null,
+    val pickupTime: String? = null,
+    val order: OrderDetails = OrderDetails(),
+) {
+    /** 登録した時の状態。書き足しと同じ決まり（全部そろえば、はじめから受付中）。 */
+    fun status(): InquiryStatus = InquiryChange(
+        customerName, phone, requestDetail, budget, pickupDate, pickupTime, order, followUp, memo,
+    ).status()
+}
 
 /**
- * 画面から届く、登録の依頼。
- * 受け取る項目は name・phone・staffId（使う人の番号）・相談と電話・メモだけ。ほかの項目（status・receivedAt など）が付いてきても読まない。
+ * 画面から届く、登録の依頼。欄は書き足しと同じで、使う人の番号が付く。
+ * ほかの項目（status・receivedAt など）が付いてきても読まない。
  */
-class InquiryRequest {
-    var name: String? = null
-    var phone: String? = null
+class InquiryRequest : InquiryFields() {
     var staffId: Long? = null
-    var consulting: Boolean? = null
-    var callRequested: Boolean? = null
-    var callMemo: String? = null
-    var memo: String? = null
 }
 
 /** エラーの返事。内部の情報（例外の名前・SQL など）は入れない。 */

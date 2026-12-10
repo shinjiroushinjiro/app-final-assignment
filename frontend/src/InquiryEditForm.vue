@@ -1,15 +1,12 @@
 <script setup lang="ts">
-// 書き足し（機能 F-3）。登録の欄とは別の部品にしている（登録は、素早さを優先した 2 欄だけ）。
+// 書き足し（機能 F-3）。入力欄の並びは、登録と同じ部品（InquiryFields.vue）。
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import {
   ApiError, fetchInquiries, GoneError, MESSAGE_FAILED, StaleError, UncertainError, updateInquiry,
   type Inquiry, type InquiryInput,
 } from './api'
-import CardField from './CardField.vue'
-import FollowUpFields from './FollowUpFields.vue'
-import MemoField from './MemoField.vue'
-import TimePicker from './TimePicker.vue'
-import { formatReceived, METHOD_LABELS, missingFields, todayInJapan, toHalfWidth, WAY_LABELS } from './text'
+import InquiryFields from './InquiryFields.vue'
+import { formatReceived, METHOD_LABELS, missingFields, WAY_LABELS } from './text'
 
 const props = defineProps<{ item: Inquiry }>()
 const emit = defineEmits<{
@@ -71,6 +68,8 @@ function assign<K extends keyof InquiryInput>(key: K, from: InquiryInput) {
 let initial = valuesOf(props.item) // 開いた時（読み直した時）の内容
 let version = props.item.version
 const values = reactive<InquiryInput>({ ...initial })
+const model = ref<InquiryInput>(values) // 欄の部品に渡す（中身は values と同じ入れ物）
+const fields = ref<InstanceType<typeof InquiryFields> | null>(null)
 
 const saving = ref(false)
 const fixingReceived = ref(false) // 受けた日時の「直す」を押した
@@ -88,7 +87,6 @@ const gone = ref(false)
 const askDiscard = ref(false)
 const form = ref<HTMLFormElement | null>(null)
 const keepButton = ref<HTMLButtonElement | null>(null)
-const dateInput = ref<HTMLInputElement | null>(null)
 
 let pending: Promise<Inquiry> | null = null
 let lastInput: HTMLElement | null = null
@@ -106,11 +104,13 @@ const needText = computed(() => {
     if (!values.paid) return status.value === 'DONE' ? '保存すると「未払い」になります' : '保存しても「未払い」のままです'
     if (status.value === 'DONE') return '保存しても「完了」のままです'
   }
-  if (values.callRequested) return '保存すると「保留」になります（こちらから電話するため）'
-  if (values.consulting) return '保存すると「相談中」になります'
-  return missing.value.length ? `受付中にするには: ${missing.value.join('・')}` : '保存すると「受付中」になります'
+  const lead = status.value === 'CONSULTING' ? '相談中のままにするには「相談中のまま保存」。' : ''
+  if (values.callRequested) return `${lead}「保存」を押すと「保留」になります（こちらから電話するため）`
+  return lead + (missing.value.length ? `受付中にするには: ${missing.value.join('・')}` : '「保存」を押すと「受付中」になります')
 })
-const past = computed(() => values.pickupDate !== '' && values.pickupDate < todayInJapan())
+// 渡し終えた記録と、取りやめた記録は、相談中に戻さない
+const canConsult = computed(() => !cancelled.value && status.value !== 'DONE' && status.value !== 'UNPAID')
+const consultingNow = computed(() => canConsult.value && status.value === 'CONSULTING')
 
 const inputs = () =>
   [...(form.value?.querySelectorAll<HTMLElement>('input, select, textarea') ?? [])].filter((e) => !e.matches(':disabled'))
@@ -129,18 +129,6 @@ onMounted(() => {
   ;(target ?? inputs()[0])?.focus()
 })
 
-// 来店に変えると、打った（保存してあった）お届け先は残らないので、先に知らせる
-const addressDropped = computed(() =>
-  values.receiveWay !== 'DELIVERY' && [values.postalCode, values.prefecture, values.city, values.building].some((v) => v !== ''))
-
-function fixPhone() {
-  values.phone = toHalfWidth(values.phone)
-}
-
-function fixPostal() {
-  values.postalCode = toHalfWidth(values.postalCode)
-}
-
 /** Enter で次の欄に移る。Esc は、やめる（確認が出ていれば「続ける」に戻る）。 */
 function onKey(event: KeyboardEvent) {
   if (event.isComposing || event.keyCode === 229) return
@@ -157,16 +145,14 @@ function onKey(event: KeyboardEvent) {
   all[all.indexOf(target) + 1]?.focus()
 }
 
-async function submit() {
+/** 保存する。consult が true なら「相談中」にする。 */
+async function submit(consult: boolean) {
   if (saving.value || reloading.value || gone.value) return
-  fixPhone()
-  fixPostal()
-  // 日付が打ちかけだと、値は空になる。そのまま送ると、前の日付が黙って消える
-  if (dateInput.value?.validity.badInput) {
+  if (!fields.value?.prepare()) {
     message.value = '受取日が最後まで入っていません'
-    dateInput.value.focus()
     return
   }
+  values.consulting = consult
   saving.value = true
   message.value = ''
   changed.value = []
@@ -276,166 +262,47 @@ defineExpose({ requestClose })
     aria-label="編集・書き足し"
     novalidate
     autocomplete="off"
-    @submit.prevent="submit"
+    @submit.prevent
     @keydown="onKey"
     @focusin="rememberInput"
   >
-    <p
-      class="need"
-      data-testid="need"
-    >
-      {{ needText }}
-    </p>
-    <!-- 保存中は打てないようにする（返事が来ると欄が閉じ、その間に打った文字が消えるため） -->
-    <fieldset
-      class="grid"
+    <!-- 欄が長いので、同じボタンを上と下の両方に置く -->
+    <div class="top">
+      <p
+        class="need"
+        data-testid="need"
+      >
+        {{ needText }}
+      </p>
+      <div class="actions">
+        <button
+          type="button"
+          :class="{ primary: !consultingNow }"
+          :disabled="saving || reloading || gone"
+          data-testid="submit-top"
+          @click="submit(false)"
+        >
+          {{ saving ? '保存中…' : '保存' }}
+        </button>
+        <button
+          v-if="canConsult"
+          type="button"
+          class="consult"
+          :class="{ now: consultingNow }"
+          :disabled="saving || reloading || gone"
+          data-testid="submit-consult-top"
+          @click="submit(true)"
+        >
+          {{ consultingNow ? '相談中のまま保存' : '相談中で保存' }}
+        </button>
+      </div>
+    </div>
+
+    <InquiryFields
+      ref="fields"
+      v-model:values="model"
       :disabled="saving"
     >
-      <label>
-        <span>お名前</span>
-        <input
-          v-model="values.name"
-          name="name"
-          maxlength="40"
-        >
-      </label>
-      <label>
-        <span>電話番号（必ず）</span>
-        <input
-          v-model="values.phone"
-          name="phone"
-          maxlength="20"
-          inputmode="tel"
-          @change="fixPhone"
-        >
-      </label>
-      <label>
-        <span>用件（花束・アレンジなど）</span>
-        <input
-          v-model="values.requestDetail"
-          name="requestDetail"
-          maxlength="100"
-        >
-      </label>
-      <label>
-        <span>予算（税込）</span>
-        <input
-          v-model="values.budget"
-          name="budget"
-          maxlength="20"
-        >
-      </label>
-      <label>
-        <span>受取日</span>
-        <input
-          ref="dateInput"
-          v-model="values.pickupDate"
-          name="pickupDate"
-          type="date"
-        >
-        <span
-          v-if="past"
-          class="warn"
-          data-testid="past"
-        >受取日が過ぎています（保存はできます）</span>
-      </label>
-      <TimePicker v-model="values.pickupTime" />
-      <label>
-        <span>受け取り方</span>
-        <select
-          v-model="values.receiveWay"
-          name="receiveWay"
-        >
-          <option value="">未記入</option>
-          <option
-            v-for="(text, code) in WAY_LABELS"
-            :key="code"
-            :value="code"
-          >{{ text }}</option>
-        </select>
-      </label>
-
-      <!-- 配達の時だけ。ひとまとまりと分かるように、線で囲む -->
-      <div
-        v-if="values.receiveWay === 'DELIVERY'"
-        class="address"
-        data-testid="address"
-      >
-        <span class="caption">お届け先</span>
-        <label>
-          <span>郵便番号（なくてもよい）</span>
-          <input
-            v-model="values.postalCode"
-            name="postalCode"
-            maxlength="8"
-            inputmode="numeric"
-            @change="fixPostal"
-          >
-        </label>
-        <label>
-          <span>都道府県</span>
-          <input
-            v-model="values.prefecture"
-            name="prefecture"
-            maxlength="10"
-          >
-        </label>
-        <label>
-          <span>市区町村と番地</span>
-          <input
-            v-model="values.city"
-            name="city"
-            maxlength="100"
-          >
-        </label>
-        <label>
-          <span>建物名（なくてもよい）</span>
-          <input
-            v-model="values.building"
-            name="building"
-            maxlength="100"
-          >
-        </label>
-      </div>
-      <p
-        v-if="addressDropped"
-        class="warn wide"
-        data-testid="address-dropped"
-      >
-        「配達」でない時は、打ったお届け先は保存されません
-      </p>
-
-      <label>
-        <span>支払い方法</span>
-        <select
-          v-model="values.paymentMethod"
-          name="paymentMethod"
-        >
-          <option value="">未記入</option>
-          <option
-            v-for="(text, code) in METHOD_LABELS"
-            :key="code"
-            :value="code"
-          >{{ text }}</option>
-        </select>
-      </label>
-      <label>
-        <span>支払い</span>
-        <select
-          v-model="values.paid"
-          name="paid"
-        >
-          <option :value="false">まだ</option>
-          <option :value="true">済み</option>
-        </select>
-      </label>
-      <CardField v-model="values.cardMessage" />
-      <FollowUpFields
-        v-model:consulting="values.consulting"
-        v-model:call-requested="values.callRequested"
-        v-model:call-memo="values.callMemo"
-      />
-      <MemoField v-model="values.memo" />
       <!-- 間違って書き換えないように、ふだんは文字で見せて、「直す」を押した時だけ欄にする -->
       <div class="wide">
         <label v-if="fixingReceived">
@@ -461,7 +328,7 @@ defineExpose({ requestClose })
           </button>
         </p>
       </div>
-    </fieldset>
+    </InquiryFields>
 
     <p
       v-if="message"
@@ -516,14 +383,26 @@ defineExpose({ requestClose })
       </button>
     </div>
 
-    <div class="actions">
+    <div class="actions bottom">
       <button
-        type="submit"
-        class="primary"
+        type="button"
+        :class="{ primary: !consultingNow }"
         :disabled="saving || reloading || gone"
         data-testid="submit"
+        @click="submit(false)"
       >
         {{ saving ? '保存中…' : '保存' }}
+      </button>
+      <button
+        v-if="canConsult"
+        type="button"
+        class="consult"
+        :class="{ now: consultingNow }"
+        :disabled="saving || reloading || gone"
+        data-testid="submit-consult"
+        @click="submit(true)"
+      >
+        {{ consultingNow ? '相談中のまま保存' : '相談中で保存' }}
       </button>
       <button
         type="button"
@@ -539,19 +418,16 @@ defineExpose({ requestClose })
 
 <style scoped>
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px; margin: 10px 0; }
-.need { margin: 0 0 10px; font-weight: bold; }
+.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.need { margin: 0; font-weight: bold; }
+.wide { grid-column: 1 / -1; }
+.wide label > span { display: block; margin-bottom: 4px; font-size: 0.85em; color: var(--sub); }
 .received { display: flex; align-items: center; gap: 10px; margin: 0; }
-.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 14px; border: 0; margin: 0; padding: 0; min-width: 0; }
-label > span:first-child { display: block; margin-bottom: 4px; font-size: 0.85em; color: var(--sub); }
-.warn { display: block; margin-top: 4px; font-size: 0.85em; font-weight: bold; color: var(--unpaid-text); }
-.actions { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
-.actions .cancel { margin-left: auto; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.bottom { margin-top: 14px; }
+.bottom .cancel { margin-left: auto; }
+.consult { background: var(--consult); font-weight: bold; }
+.consult.now { border: 3px solid var(--main); }
 .discard { margin-top: 12px; padding: 10px 14px; border: 1px solid var(--button-line); border-radius: 12px; background: var(--soft); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .discard p { flex-basis: 100%; margin: 0; }
-.grid > * { min-width: 0; }
-.wide, .address { grid-column: 1 / -1; }
-.address { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px 14px; padding: 12px 14px 14px; border: 1px solid var(--button-line); border-radius: 14px; background: var(--soft); }
-.address .caption { grid-column: 1 / -1; font-weight: bold; }
-@media (max-width: 700px) { .address { grid-template-columns: 1fr; } }
-@media (max-width: 700px) { .grid { grid-template-columns: 1fr; } }
 </style>
