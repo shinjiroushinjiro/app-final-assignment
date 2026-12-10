@@ -1,7 +1,7 @@
 // 裏側（/api/inquiries）との通信。画面の部品は、fetch を直接使わず、ここを通す。
 // 失敗の時は、内部の情報（例外の名前・返事の本文そのもの）を画面に出さず、短い日本語の文だけを使う。
 
-export type InquiryStatus = 'ON_HOLD' | 'CONSULTING' | 'ACCEPTED' | 'DONE'
+export type InquiryStatus = 'ON_HOLD' | 'CONSULTING' | 'ACCEPTED' | 'UNPAID' | 'DONE'
 
 export interface Inquiry {
   id: number
@@ -91,8 +91,8 @@ async function call(path: string, init: RequestInit): Promise<Response> {
     throw init.method === 'GET' ? new ApiError(MESSAGE_UNREACHABLE) : new UncertainError(MESSAGE_UNCERTAIN)
   }
   if (response.ok) return response
-  // 409（古い内容）と 404（削除された）は、書き足しの返事だけで読む
-  const update = init.method === 'PUT' && (response.status === 409 || response.status === 404)
+  // 409（古い内容）と 404（削除された）は、1 件の記録を書き換える返事だけで読む（登録では読まない）
+  const update = path.startsWith('/api/inquiries/') && (response.status === 409 || response.status === 404)
   const detail = update || response.status === 400 || response.status === 503 ? await messageFrom(response) : null
   const message = detail ?? MESSAGE_FAILED
   if (update) throw response.status === 409 ? new StaleError(message) : new GoneError(message)
@@ -107,18 +107,28 @@ export async function fetchInquiries(): Promise<Inquiry[]> {
   return body as Inquiry[]
 }
 
-/** 書き足しを保存する。決まりの確かめと、状態の判定は、裏側がする。 */
-export async function updateInquiry(id: number, version: number, input: InquiryInput): Promise<Inquiry> {
-  const response = await call(`/api/inquiries/${id}`, {
-    method: 'PUT',
+/** 1 件の記録を書き換えて、書き換えた後の内容を受け取る。 */
+async function write(path: string, method: 'PUT' | 'POST', payload: object): Promise<Inquiry> {
+  const response = await call(path, {
+    method,
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ version, ...input }),
+    body: JSON.stringify(payload),
   })
   const body: unknown = await response.json().catch(() => null)
   // 返事が読めない時は、保存されたかもしれない
   if (typeof body !== 'object' || body === null) throw new UncertainError(MESSAGE_UNCERTAIN)
   return body as Inquiry
 }
+
+/** 書き足しを保存する。決まりの確かめと、状態の判定は、裏側がする。 */
+export const updateInquiry = (id: number, version: number, input: InquiryInput) =>
+  write(`/api/inquiries/${id}`, 'PUT', { version, ...input })
+
+export type StatusAction = 'complete' | 'reopen'
+
+/** 完了にする（complete）か、完了を取り消す（reopen）。 */
+export const changeStatus = (id: number, version: number, action: StatusAction) =>
+  write(`/api/inquiries/${id}/${action}`, 'POST', { version })
 
 /** 登録する。名前は空でもよい。電話番号の形は、裏側が確かめる（決まりを 2 か所に持たない）。 */
 export async function registerInquiry(input: { name: string; phone: string }): Promise<Inquiry> {

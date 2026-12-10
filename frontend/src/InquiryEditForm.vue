@@ -78,6 +78,16 @@ let afterClose: (() => void) | null = null // 閉じた後にすること（別�
 
 const dirty = computed(() => KEYS.some((key) => values[key] !== initial[key]))
 const missing = computed(() => missingFields(values))
+const status = ref(props.item.status)
+
+/** 保存すると、どの状態になるかの案内（裏側の InquiryChange.statusAfterSave と同じ決まり）。 */
+const needText = computed(() => {
+  if (status.value === 'DONE' || status.value === 'UNPAID') {
+    if (!values.paid) return status.value === 'DONE' ? '保存すると「未払い」になります' : '保存しても「未払い」のままです'
+    if (status.value === 'DONE') return '保存しても「完了」のままです'
+  }
+  return missing.value.length ? `受付中にするには: ${missing.value.join('・')}` : '保存すると「受付中」になります'
+})
 const past = computed(() => values.pickupDate !== '' && values.pickupDate < todayInJapan())
 
 const inputs = () =>
@@ -180,6 +190,7 @@ async function reload() {
     }
     initial = now
     version = latest.version
+    status.value = latest.status
     changed.value = conflicts
     needReload.value = false
     message.value = dirty.value
@@ -248,7 +259,7 @@ defineExpose({ requestClose })
       class="need"
       data-testid="need"
     >
-      {{ missing.length ? `受付中にするには: ${missing.join('・')}` : '保存すると「受付中」になります' }}
+      {{ needText }}
     </p>
     <!-- 保存中は打てないようにする（返事が来ると欄が閉じ、その間に打った文字が消えるため） -->
     <fieldset

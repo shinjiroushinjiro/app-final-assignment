@@ -18,9 +18,11 @@ interface InquiryStore {
 
     /**
      * 版の番号が [expectedVersion] の時だけ書き換えて、番号を 1 増やす。書き換えたら true。
-     * 相談中と完了は、状態を変えない（切り替えは段階 5 で作る）。
      */
     fun update(id: Long, expectedVersion: Int, change: InquiryChange, status: InquiryStatus): Boolean
+
+    /** 状態だけを変える（完了・取り消し）。版の番号の扱いは [update] と同じ。 */
+    fun changeStatus(id: Long, expectedVersion: Int, status: InquiryStatus): Boolean
 }
 
 /**
@@ -64,8 +66,7 @@ class JdbcInquiryStore(private val jdbc: JdbcClient) : InquiryStore {
                 "receive_way = :way, postal_code = :postal, prefecture = :prefecture, city = :city, " +
                 "building = :building, payment_method = :method, paid = :paid, card_message = :card, " +
                 "no_card = :noCard, " +
-                "status = CASE WHEN status IN ('CONSULTING', 'DONE') THEN status ELSE :status END, " +
-                "version = version + 1 " +
+                "status = :status, version = version + 1 " +
                 "WHERE id = :id AND version = :version",
         )
             .param("name", change.customerName)
@@ -83,6 +84,13 @@ class JdbcInquiryStore(private val jdbc: JdbcClient) : InquiryStore {
             .param("paid", change.order.paid)
             .param("card", change.order.cardMessage)
             .param("noCard", change.order.noCard)
+            .param("status", status.name)
+            .param("id", id)
+            .param("version", expectedVersion)
+            .update() == 1
+
+    override fun changeStatus(id: Long, expectedVersion: Int, status: InquiryStatus): Boolean =
+        jdbc.sql("UPDATE inquiries SET status = :status, version = version + 1 WHERE id = :id AND version = :version")
             .param("status", status.name)
             .param("id", id)
             .param("version", expectedVersion)

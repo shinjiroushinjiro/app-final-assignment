@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { nextTick, onMounted, ref } from 'vue'
-import { ApiError, fetchInquiries, MESSAGE_FAILED, MESSAGE_UNCERTAIN, type Inquiry } from './api'
+import {
+  ApiError, changeStatus, fetchInquiries, GoneError, MESSAGE_FAILED, MESSAGE_UNCERTAIN, StaleError, UncertainError,
+  type Inquiry, type StatusAction,
+} from './api'
 import InquiryEditForm from './InquiryEditForm.vue'
 import InquiryForm from './InquiryForm.vue'
 import InquiryList from './InquiryList.vue'
@@ -80,6 +83,27 @@ async function load() {
 }
 
 onMounted(load)
+
+const busyId = ref<number | null>(null)
+
+/** 完了にする・完了を取り消す。失敗した時は理由を出して、画面が古いかもしれない時は読み直す。 */
+async function onStatus(inquiry: Inquiry, action: StatusAction) {
+  if (busyId.value !== null) return
+  busyId.value = inquiry.id
+  notice.value = ''
+  try {
+    replace(await changeStatus(inquiry.id, inquiry.version, action))
+  } catch (e) {
+    const stale = e instanceof StaleError
+    if (stale) notice.value = 'ほかで変更されていたため、できませんでした。下の一覧を確かめて、もう一度押してください。'
+    else notice.value = e instanceof ApiError ? e.message : MESSAGE_FAILED
+    if (stale || e instanceof GoneError || e instanceof UncertainError) await load()
+  } finally {
+    busyId.value = null
+    // 押したボタンは消えることがあるので、行にカーソルを戻す
+    void nextTick(() => list.value?.focusRow(inquiry.id))
+  }
+}
 
 /** 登録できたら、返ってきた 1 件を先頭（新しい順）に足して、入力欄を閉じる。 */
 function onSaved(inquiry: Inquiry) {
@@ -175,7 +199,10 @@ async function onAbandon(pending: Promise<unknown>, close: () => void = closeFor
         :loading="loading"
         :error="listError"
         :can-edit="!formOpen"
+        :editing-id="formOpen ? null : editing?.id"
+        :busy-id="busyId"
         @edit="startEdit"
+        @status="onStatus"
       />
     </main>
   </div>

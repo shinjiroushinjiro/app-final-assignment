@@ -39,7 +39,20 @@ class InquiryController(private val service: InquiryService) {
     /** 書き足し。記録の内容を丸ごと受け取る（送られなかった欄は空になる）。 */
     @PutMapping("/{id}", consumes = [MediaType.APPLICATION_JSON_VALUE])
     fun update(@PathVariable id: Long, @RequestBody request: InquiryUpdateRequest): ResponseEntity<Any> =
-        when (val result = service.update(id, request)) {
+        respond(service.update(id, request))
+
+    /** 完了にする（支払いが「まだ」なら未払い）。 */
+    @PostMapping("/{id}/complete", consumes = [MediaType.APPLICATION_JSON_VALUE])
+    fun complete(@PathVariable id: Long, @RequestBody request: VersionRequest): ResponseEntity<Any> =
+        respond(service.complete(id, request))
+
+    /** 完了を取り消す。 */
+    @PostMapping("/{id}/reopen", consumes = [MediaType.APPLICATION_JSON_VALUE])
+    fun reopen(@PathVariable id: Long, @RequestBody request: VersionRequest): ResponseEntity<Any> =
+        respond(service.reopen(id, request))
+
+    private fun respond(result: InquiryService.UpdateResult): ResponseEntity<Any> =
+        when (result) {
             is InquiryService.UpdateResult.Updated -> ResponseEntity.ok(result.inquiry)
             is InquiryService.UpdateResult.Rejected -> ResponseEntity.badRequest().body(ErrorBody(result.message))
             InquiryService.UpdateResult.Stale ->

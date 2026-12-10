@@ -159,14 +159,13 @@ class InquiryStoreDbTest {
     }
 
     @Test
-    fun `相談中と完了は、書き足しても状態が変わらない`() {
+    fun `状態だけの変更は、版の番号が合う時だけ。未払いも保存できる`() {
         val saved = store.add(NewInquiry(null, "09000000000"), LocalDateTime.parse("2026-12-09T21:30:00"))
-        val change = InquiryChange(null, "09000000000", null, null, null, null)
-        for ((i, status) in listOf("CONSULTING", "DONE").withIndex()) {
-            jdbc.sql("UPDATE inquiries SET status = :s").param("s", status).update()
-            assertTrue(store.update(saved.id, i + 1, change, change.status()))
-            assertEquals(status, store.find(saved.id)?.status?.name)
-        }
+        assertTrue(store.changeStatus(saved.id, 1, InquiryStatus.UNPAID))
+        assertEquals(saved.copy(status = InquiryStatus.UNPAID, version = 2), store.find(saved.id))
+        assertFalse(store.changeStatus(saved.id, 1, InquiryStatus.DONE))
+        assertFalse(store.changeStatus(saved.id + 1, 1, InquiryStatus.DONE))
+        assertEquals(InquiryStatus.UNPAID, store.find(saved.id)?.status)
     }
 
     @Test

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import type { Inquiry, InquiryStatus } from './api'
+import type { Inquiry, InquiryStatus, StatusAction } from './api'
 import { formatPickup, formatReceived, METHOD_LABELS, missingFields, WAY_LABELS } from './text'
 
 defineProps<{
@@ -8,8 +8,10 @@ defineProps<{
   loading: boolean
   error: string
   canEdit: boolean // 登録の欄を開いている間は、編集を始めない
+  editingId?: number | null // 編集の欄を開いている記録（状態のボタンを止める）
+  busyId?: number | null // 状態を変えている途中の記録（二重に押せないように）
 }>()
-const emit = defineEmits<{ edit: [inquiry: Inquiry] }>()
+const emit = defineEmits<{ edit: [inquiry: Inquiry]; status: [inquiry: Inquiry, action: StatusAction] }>()
 
 const openId = ref<number | null>(null)
 const table = ref<HTMLTableElement | null>(null)
@@ -47,6 +49,7 @@ const STATUS: Record<InquiryStatus, { label: string; css: string }> = {
   ON_HOLD: { label: '保留', css: 's-hold' },
   CONSULTING: { label: '相談中', css: 's-consult' },
   ACCEPTED: { label: '受付中', css: 's-accept' },
+  UNPAID: { label: '未払い', css: 's-unpaid' },
   DONE: { label: '完了', css: 's-done' },
 }
 
@@ -178,18 +181,46 @@ function statusOf(status: InquiryStatus) {
                 >
                   受付中にするには: {{ needed(item).join('・') }}
                 </p>
-                <button
-                  type="button"
-                  data-testid="edit"
-                  :disabled="!canEdit"
-                  @click="emit('edit', item)"
+                <p
+                  v-if="item.status === 'UNPAID'"
+                  class="need unpaid-note"
+                  data-testid="unpaid-note"
                 >
-                  編集・書き足し
-                </button>
+                  未払いのため完了にできません。支払いを「済み」にして保存すると、受付中に戻ります。
+                </p>
+                <div class="buttons">
+                  <button
+                    v-if="item.status === 'ACCEPTED'"
+                    type="button"
+                    class="primary"
+                    data-testid="complete"
+                    :disabled="item.id === editingId || item.id === busyId"
+                    @click="emit('status', item, 'complete')"
+                  >
+                    {{ item.paid ? '完了' : '完了（未支払い）' }}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="edit"
+                    :disabled="!canEdit || item.id === busyId"
+                    @click="emit('edit', item)"
+                  >
+                    編集・書き足し
+                  </button>
+                  <button
+                    v-if="item.status === 'DONE' || item.status === 'UNPAID'"
+                    type="button"
+                    data-testid="reopen"
+                    :disabled="item.id === editingId || item.id === busyId"
+                    @click="emit('status', item, 'reopen')"
+                  >
+                    完了を取り消す
+                  </button>
+                </div>
                 <span
                   v-if="!canEdit"
                   class="note"
-                > 登録の欄を閉じると、編集できます</span>
+                >登録の欄を閉じると、編集できます</span>
               </td>
             </tr>
           </template>
@@ -231,4 +262,7 @@ th:last-child, td[data-testid="paid"] { white-space: nowrap; }
 .s-consult { background: var(--consult); }
 .s-accept { background: var(--accept); }
 .s-done { background: var(--done); }
+.s-unpaid { background: var(--unpaid); color: var(--unpaid-text); }
+.buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.unpaid-note { color: var(--unpaid-text); }
 </style>

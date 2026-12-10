@@ -39,15 +39,47 @@ class InquiryService(
     }
 
     fun update(id: Long, request: InquiryUpdateRequest): UpdateResult {
-        val version = request.version ?: return UpdateResult.Rejected("送られた内容を読み取れませんでした")
+        val version = request.version ?: return UpdateResult.Rejected(UNREADABLE)
         val change = when (val checked = InquiryValidation.validateChange(request)) {
             is ChangeValidationResult.Invalid -> return UpdateResult.Rejected(checked.message)
             is ChangeValidationResult.Valid -> checked.value
         }
-        // 版の番号の確かめと書き換えは、1 つの SQL で行う（間に別の保存が入らない）
-        val updated = store.update(id, version, change, change.status())
+        return rewrite(id, version) { before ->
+            store.update(id, version, change, change.statusAfterSave(before.status))
+        }
+    }
+
+    /** 完了ボタン: 受付中だけ。支払いが「まだ」なら、完了にせず未払いにする（要件定義書 12 章）。 */
+    fun complete(id: Long, request: VersionRequest): UpdateResult {
+        val version = request.version ?: return UpdateResult.Rejected(UNREADABLE)
+        return rewrite(id, version) { before ->
+            if (before.status != InquiryStatus.ACCEPTED) return UpdateResult.Rejected("この状態では、完了にできません")
+            val next = if (before.order.paid) InquiryStatus.DONE else InquiryStatus.UNPAID
+            store.changeStatus(id, version, next)
+        }
+    }
+
+    /** 完了を取り消す: 完了と未払いから、中身で決まる受付中か保留に戻す。 */
+    fun reopen(id: Long, request: VersionRequest): UpdateResult {
+        val version = request.version ?: return UpdateResult.Rejected(UNREADABLE)
+        return rewrite(id, version) { before ->
+            if (before.status != InquiryStatus.DONE && before.status != InquiryStatus.UNPAID) {
+                return UpdateResult.Rejected("この状態では、取り消せません")
+            }
+            store.changeStatus(id, version, before.asChange().status())
+        }
+    }
+
+    /**
+     * 画面が持っている版の番号が今と同じ時だけ、書き換える。
+     * 書き換え（[write]）の SQL も版の番号を条件にするので、読んだ後に別の保存が入っても上書きしない。
+     */
+    private inline fun rewrite(id: Long, version: Int, write: (Inquiry) -> Boolean): UpdateResult {
+        val before = store.find(id) ?: return UpdateResult.Gone
+        if (before.version != version) return UpdateResult.Stale
+        val written = write(before)
         val current = store.find(id) ?: return UpdateResult.Gone
-        return if (updated) UpdateResult.Updated(current) else UpdateResult.Stale
+        return if (written) UpdateResult.Updated(current) else UpdateResult.Stale
     }
 
     fun list(): List<Inquiry> = store.listNewestFirst(LIST_LIMIT)
@@ -55,6 +87,8 @@ class InquiryService(
     companion object {
         /** 要件定義書 9-2 章: 件数は 1,000 件まで */
         const val LIST_LIMIT = 1000
+
+        private const val UNREADABLE = "送られた内容を読み取れませんでした"
 
         /** 時刻と「今日」は日本時間（9 章）。サーバーを置く場所の時計に左右されない。 */
         val APP_ZONE: ZoneId = ZoneId.of("Asia/Tokyo")

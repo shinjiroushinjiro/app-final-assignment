@@ -4,8 +4,8 @@ import com.fasterxml.jackson.annotation.JsonUnwrapped
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-/** 問い合わせの状態。DB の status の値と同じ名前（V1 の CHECK と合わせる）。画面の文字（保留など）は画面側で付ける。 */
-enum class InquiryStatus { ON_HOLD, CONSULTING, ACCEPTED, DONE }
+/** 問い合わせの状態。DB の status の値と同じ名前（V5 の CHECK と合わせる）。画面の文字（保留など）は画面側で付ける。 */
+enum class InquiryStatus { ON_HOLD, CONSULTING, ACCEPTED, UNPAID, DONE }
 
 /** 受け取り方（来店・配達）。DB の値と同じ名前。画面の文字は画面側で付ける。 */
 enum class ReceiveWay { VISIT, DELIVERY }
@@ -47,7 +47,15 @@ data class Inquiry(
     /** 返事では、この中の欄を、ほかの欄と同じ段に並べる。 */
     @get:JsonUnwrapped
     val order: OrderDetails = OrderDetails(),
-)
+) {
+    /** 今の中身（完了を取り消す時に、受付中か保留かを決める）。 */
+    fun asChange() = InquiryChange(customerName, phone, requestDetail, budget, pickupDate, pickupTime, order)
+}
+
+/** 完了・取り消しの依頼。画面が持っている版の番号だけを受け取る。 */
+class VersionRequest {
+    var version: Int? = null
+}
 
 /** 書き足しで保存する内容（入力チェックを通った後のもの）。空の欄は null。 */
 data class InquiryChange(
@@ -66,6 +74,18 @@ data class InquiryChange(
         } else {
             InquiryStatus.ON_HOLD
         }
+
+    /**
+     * 書き足した後の状態（要件定義書 6 章）。
+     * - 相談中は変えない（切り替えは段階 4）
+     * - 渡した後（完了・未払い）に支払いが「まだ」なら、未払い。未払いを済みにしたら、中身で受付中か保留に戻る
+     */
+    fun statusAfterSave(current: InquiryStatus): InquiryStatus = when {
+        current == InquiryStatus.CONSULTING -> current
+        current == InquiryStatus.DONE && order.paid -> current
+        (current == InquiryStatus.DONE || current == InquiryStatus.UNPAID) && !order.paid -> InquiryStatus.UNPAID
+        else -> status()
+    }
 }
 
 /** 画面から届く、書き足しの依頼。状態と受けた日時は読まない（利用者が決められない）。 */
