@@ -332,7 +332,7 @@ function statusOf(status: InquiryStatus) {
                     :disabled="!canEdit || item.id === busyId"
                     @click="emit('edit', item)"
                   >
-                    編集・書き足し
+                    編集
                   </button>
                   <button
                     v-if="item.status === 'DONE' || item.status === 'UNPAID'"

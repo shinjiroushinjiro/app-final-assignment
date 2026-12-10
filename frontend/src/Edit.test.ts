@@ -197,6 +197,11 @@ describe('画面: 書き足し', () => {
     expect(v.has('[data-testid="submit-consult-top"]')).toBe(false)
   })
 
+  it('開くボタンの言葉は「編集」だけ', async () => {
+    const v = await openList(record({}))
+    expect(v.text('edit').trim()).toBe('編集')
+  })
+
   it('行には電話・カード・メモの「あり・なし」を出し、中身は開くと読める。「あり」には線を引く', async () => {
     const v = await openList(record({ callRequested: true, callMemo: '在庫を確かめる\n折り返す' }))
     expect(v.text('has-call')).toBe('あり')

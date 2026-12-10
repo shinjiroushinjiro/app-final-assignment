@@ -262,7 +262,7 @@ defineExpose({ requestClose })
   <form
     ref="form"
     class="panel"
-    aria-label="編集・書き足し"
+    aria-label="編集"
     novalidate
     autocomplete="off"
     @submit.prevent
