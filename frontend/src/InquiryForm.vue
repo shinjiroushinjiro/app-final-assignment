@@ -275,7 +275,7 @@ function cancel() {
 </template>
 
 <style scoped>
-.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px; margin: 10px 0; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px; max-width: 1076px; margin: 10px auto; }
 /* 登録の 2 つのボタンは真ん中。「受けた人」は左、「やめる」は右 */
 .top, .bottom { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; }
 .top { margin-bottom: 12px; }

@@ -197,11 +197,14 @@ describe('画面: 書き足し', () => {
     expect(v.has('[data-testid="submit-consult-top"]')).toBe(false)
   })
 
-  it('電話する記録は、行の下にメモの 1 行目が出て、開くと全部読める', async () => {
+  it('行には電話・カード・メモの「あり・なし」を出し、中身は開くと読める。「あり」には線を引く', async () => {
     const v = await openList(record({ callRequested: true, callMemo: '在庫を確かめる\n折り返す' }))
-    expect(v.text('call-line')).toContain('こちらから電話')
-    expect(v.text('call-line')).toContain('在庫を確かめる')
-    expect(v.text('call-line')).not.toContain('折り返す')
+    expect(v.text('has-call')).toBe('あり')
+    expect(v.element.querySelector('[data-testid="has-call"] .mark')).not.toBeNull()
+    expect(v.text('has-card')).toBe('なし')
+    expect(v.text('has-memo')).toBe('なし')
+    expect(v.element.querySelector('[data-testid="has-memo"] .mark')).toBeNull()
+    expect(v.text('row')).not.toContain('在庫を確かめる')
     expect(v.text('detail')).toContain('折り返す')
     expect(v.has('[data-testid="need-row"]')).toBe(false)
   })
@@ -229,8 +232,7 @@ describe('画面: 書き足し', () => {
   it('メモがあれば欄が出ている。受けた日時は直した時だけ送る', async () => {
     const v = await openEdit(record({ ...full, memo: '青い花は避ける\n夕方に連絡' }), json(record({ ...full, version: 2 })))
     expect(v.element.querySelector<HTMLTextAreaElement>('textarea[name="memo"]')?.value).toBe('青い花は避ける\n夕方に連絡')
-    expect(v.text('memo-line')).toContain('青い花は避ける')
-    expect(v.text('memo-line')).not.toContain('夕方に連絡')
+    expect(v.text('has-memo')).toBe('あり')
     expect(v.has('input[name="receivedAt"]')).toBe(false)
     v.click('fix-received')
     await vi.waitFor(() => expect(document.activeElement).toBe(v.input('receivedAt')))

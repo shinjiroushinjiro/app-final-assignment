@@ -422,7 +422,7 @@ defineExpose({ requestClose })
 </template>
 
 <style scoped>
-.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px; margin: 10px 0; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px; max-width: 1076px; margin: 10px auto; }
 /* 保存のボタンは真ん中。案内の文は上の行、「やめる」は右 */
 .top { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-bottom: 12px; }
 .need { align-self: stretch; margin: 0; font-weight: bold; }

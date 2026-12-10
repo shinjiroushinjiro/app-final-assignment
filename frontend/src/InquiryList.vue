@@ -90,8 +90,12 @@ const detailOf = (item: Inquiry): [string, string | null | undefined][] => [
 const needed = (item: Inquiry) => missingFields({ ...item, name: item.customerName })
 
 // 渡し終えた記録には、電話の行を出さない
-const toCall = (item: Inquiry) => item.callRequested && item.status !== 'DONE'
-const firstLine = (memo: string | null) => memo?.split('\n')[0] ?? ''
+// 行には「あり・なし」だけを出し、中身は開いて読む。「あり」の赤い線は忘れないためなので、完了には付けない
+const flagsOf = (item: Inquiry) => [
+  { key: 'card', label: 'カード', has: !!item.cardMessage },
+  { key: 'call', label: '電話', has: !!item.callRequested },
+  { key: 'memo', label: 'メモ', has: !!item.memo },
+]
 
 // 状態は、色と文字の両方で示す（色だけにしない）
 const STATUS_CSS: Record<InquiryStatus, string> = {
@@ -173,10 +177,28 @@ function statusOf(status: InquiryStatus) {
               用件
             </th>
             <th scope="col">
+              予算
+            </th>
+            <th scope="col">
               受取日時
             </th>
             <th scope="col">
+              受け取り
+            </th>
+            <th scope="col">
+              支払い方法
+            </th>
+            <th scope="col">
               支払い
+            </th>
+            <th scope="col">
+              カード
+            </th>
+            <th scope="col">
+              電話
+            </th>
+            <th scope="col">
+              メモ
             </th>
           </tr>
         </thead>
@@ -190,7 +212,7 @@ function statusOf(status: InquiryStatus) {
               v-if="done.length && index === shown.length"
               class="fold"
             >
-              <td colspan="6">
+              <td colspan="12">
                 <button
                   type="button"
                   data-testid="done-fold"
@@ -203,7 +225,7 @@ function statusOf(status: InquiryStatus) {
             </tr>
             <!-- 行のどこを押しても開く。キーボードでは、名前のボタンで開く（その押下も、行に届く） -->
             <tr
-              :class="['row', { 'with-lines': toCall(item) || item.memo }]"
+              :class="['row', `r-${statusOf(item.status).css}`]"
               data-testid="row"
               @click="toggle(item.id)"
             >
@@ -239,6 +261,9 @@ function statusOf(status: InquiryStatus) {
                 {{ item.phone }}
               </td>
               <td>{{ item.requestDetail || '未記入' }}</td>
+              <td data-label="予算">
+                {{ item.budget || '未記入' }}
+              </td>
               <td>
                 <strong
                   v-if="dueLabel(item, today)"
@@ -247,29 +272,26 @@ function statusOf(status: InquiryStatus) {
                 >{{ dueLabel(item, today) }}</strong>
                 {{ formatPickup(item.pickupDate, item.pickupTime) }}
               </td>
+              <td data-label="受け取り">
+                {{ WAY_LABELS[item.receiveWay ?? ''] || '未記入' }}
+              </td>
+              <td data-label="支払い方法">
+                {{ METHOD_LABELS[item.paymentMethod ?? ''] || '未記入' }}
+              </td>
               <!-- 支払いの列は、色を付けない（要件定義書 12 章） -->
-              <td data-testid="paid">
+              <td
+                data-testid="paid"
+                data-label="支払い"
+              >
                 {{ item.paid ? '済み' : 'まだ' }}
               </td>
-            </tr>
-            <tr
-              v-if="toCall(item) || item.memo"
-              class="sub-lines"
-              @click="toggle(item.id)"
-            >
-              <td colspan="6">
-                <div
-                  v-if="toCall(item)"
-                  data-testid="call-line"
-                >
-                  <strong>こちらから電話</strong> {{ firstLine(item.callMemo) }}
-                </div>
-                <div
-                  v-if="item.memo"
-                  data-testid="memo-line"
-                >
-                  <strong>メモ</strong> {{ firstLine(item.memo) }}
-                </div>
+              <td
+                v-for="flag in flagsOf(item)"
+                :key="flag.key"
+                :data-label="flag.label"
+                :data-testid="`has-${flag.key}`"
+              >
+                <span :class="{ mark: flag.has && item.status !== 'DONE' }">{{ flag.has ? 'あり' : 'なし' }}</span>
               </td>
             </tr>
             <tr
@@ -277,7 +299,7 @@ function statusOf(status: InquiryStatus) {
               class="detail"
               data-testid="detail"
             >
-              <td colspan="6">
+              <td colspan="12">
                 <dl>
                   <template
                     v-for="[label, value] in detailOf(item)"
@@ -384,7 +406,7 @@ function statusOf(status: InquiryStatus) {
             v-if="done.length && !doneOpen"
             class="fold"
           >
-            <td colspan="6">
+            <td colspan="12">
               <button
                 type="button"
                 data-testid="done-fold"
@@ -411,8 +433,16 @@ function statusOf(status: InquiryStatus) {
 .list { border: 3px solid var(--main); border-radius: 0 10px 10px 10px; background: var(--panel); min-height: 80px; }
 .empty { margin: 0; padding: 22px 16px; }
 table { width: 100%; border-collapse: collapse; }
-th { text-align: left; padding: 8px 10px; font-size: 0.85em; font-weight: normal; color: var(--sub); border-bottom: 1px solid var(--line); }
-td { padding: 10px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+th { text-align: left; padding: 8px 6px; font-size: 0.85em; font-weight: normal; color: var(--sub); border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 10px 6px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+/* カーソルやキーボードのある行は、その状態の薄い色にして、横に目で追えるようにする */
+.row.r-s-hold:hover, .row.r-s-hold:focus-within { background: color-mix(in srgb, var(--hold) 55%, var(--panel)); }
+.row.r-s-consult:hover, .row.r-s-consult:focus-within { background: color-mix(in srgb, var(--consult) 55%, var(--panel)); }
+.row.r-s-accept:hover, .row.r-s-accept:focus-within { background: color-mix(in srgb, var(--accept) 55%, var(--panel)); }
+.row.r-s-unpaid:hover, .row.r-s-unpaid:focus-within { background: color-mix(in srgb, var(--unpaid) 55%, var(--panel)); }
+.row.r-s-done:hover, .row.r-s-done:focus-within { background: color-mix(in srgb, var(--done) 55%, var(--panel)); }
+/* 「あり」の忘れ防止の線。強くしすぎない */
+.mark { text-decoration: underline 2px color-mix(in srgb, var(--unpaid-text) 70%, transparent); text-underline-offset: 5px; }
 tr:last-child td { border-bottom: 0; }
 .row { cursor: pointer; }
 .opener { border: 0; border-radius: 6px; padding: 0 4px; background: transparent; text-align: left; }
@@ -420,22 +450,16 @@ tr:last-child td { border-bottom: 0; }
 dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; margin: 0 0 10px; }
 dt { color: var(--sub); font-size: 0.85em; }
 dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
-.with-lines td { border-bottom: 0; }
-.sub-lines { cursor: pointer; }
-.sub-lines td { padding-top: 0; font-size: 0.9em; }
 .need { margin: 0 0 10px; font-weight: bold; }
-th:nth-child(2) { width: 24%; }
-th:nth-child(4) { width: 24%; }
-th:last-child, td[data-testid="paid"] { white-space: nowrap; }
-.row td:first-child, td[data-testid="phone"] { white-space: nowrap; }
-/* 狭い幅（スマホ）では、1 件を 2 列に積む。列の見出しは出さない */
-@media (max-width: 700px) {
+/* 短い値の欄は折り返さない（「なし」が縦に割れないように）。長くなる名前・用件・予算に幅を回す */
+.row td:first-child, td[data-testid="phone"], td[data-label]:not([data-label="予算"]) { white-space: nowrap; }
+/* 横に並びきらない幅では、1 件を折り返して積む。列の見出しは出さない */
+@media (max-width: 1100px) {
   thead { display: none; }
-  table, tbody, .row, .detail, .detail td, .sub-lines, .sub-lines td, .fold, .fold td { display: block; }
-  .row.with-lines { border-bottom: 0; }
-  .row { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; padding: 10px; border-bottom: 1px solid var(--line); }
+  table, tbody, .detail, .detail td, .fold, .fold td { display: block; }
+  .row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; padding: 10px; border-bottom: 1px solid var(--line); }
   .row td { padding: 0; border: 0; }
-  td[data-testid="paid"]::before { content: "支払い: "; } /* 見出しが無いので、何の「まだ」かを添える */
+  td[data-label]::before { content: attr(data-label) ": "; font-size: 0.85em; color: var(--sub); } /* 見出しが無いので、何の値かを添える */
 }
 .badge { display: inline-block; padding: 2px 10px; border-radius: 6px; font-weight: bold; text-align: center; }
 .s-hold { background: var(--hold); }
