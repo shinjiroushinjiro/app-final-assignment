@@ -17,10 +17,12 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.test.web.servlet.setup.DefaultMockMvcBuilder
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import org.springframework.web.context.WebApplicationContext
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -130,6 +132,36 @@ class InquiryStoreDbTest {
             "UPDATE inquiries SET pickup_date = '2026-02-30'",
         )) {
             assertFailsWith<DataAccessException>(sql) { jdbc.sql(sql).update() }
+        }
+    }
+
+    @Test
+    fun `書き足しは本物の DB に残る。古い版の番号と無い番号では、何も変わらない`() {
+        val saved = store.add(NewInquiry(null, "09000000000"), LocalDateTime.parse("2026-12-09T21:30:00"))
+        assertEquals(saved, store.find(saved.id))
+        val change = InquiryChange("花子", "09000000000", "花束😀", "3000円", LocalDate.parse("2026-12-24"), "午前中")
+
+        assertTrue(store.update(saved.id, 1, change, change.status()))
+        val after = saved.copy(
+            customerName = "花子", status = InquiryStatus.ACCEPTED, requestDetail = "花束😀", budget = "3000円",
+            pickupDate = LocalDate.parse("2026-12-24"), pickupTime = "午前中", version = 2,
+        )
+        assertEquals(after, store.find(saved.id))
+
+        val other = change.copy(budget = null)
+        assertFalse(store.update(saved.id, 1, other, other.status()))
+        assertFalse(store.update(saved.id + 1, 1, other, other.status()))
+        assertEquals(listOf(after), store.listNewestFirst(10))
+    }
+
+    @Test
+    fun `相談中と完了は、書き足しても状態が変わらない`() {
+        val saved = store.add(NewInquiry(null, "09000000000"), LocalDateTime.parse("2026-12-09T21:30:00"))
+        val change = InquiryChange(null, "09000000000", null, null, null, null)
+        for ((i, status) in listOf("CONSULTING", "DONE").withIndex()) {
+            jdbc.sql("UPDATE inquiries SET status = :s").param("s", status).update()
+            assertTrue(store.update(saved.id, i + 1, change, change.status()))
+            assertEquals(status, store.find(saved.id)?.status?.name)
         }
     }
 

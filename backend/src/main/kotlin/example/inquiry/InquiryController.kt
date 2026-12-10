@@ -12,11 +12,14 @@ import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.bind.annotation.RestControllerAdvice
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 import java.time.Clock
 
 /** 画面から呼ばれる窓口。中身の判断は Service に任せ、ここは「受けて、返す」だけ。 */
@@ -32,12 +35,25 @@ class InquiryController(private val service: InquiryService) {
 
     @GetMapping
     fun list(): List<Inquiry> = service.list()
+
+    /** 書き足し。記録の内容を丸ごと受け取る（送られなかった欄は空になる）。 */
+    @PutMapping("/{id}", consumes = [MediaType.APPLICATION_JSON_VALUE])
+    fun update(@PathVariable id: Long, @RequestBody request: InquiryUpdateRequest): ResponseEntity<Any> =
+        when (val result = service.update(id, request)) {
+            is InquiryService.UpdateResult.Updated -> ResponseEntity.ok(result.inquiry)
+            is InquiryService.UpdateResult.Rejected -> ResponseEntity.badRequest().body(ErrorBody(result.message))
+            InquiryService.UpdateResult.Stale ->
+                ResponseEntity.status(HttpStatus.CONFLICT).body(ErrorBody("ほかで変更されています。読み直してください"))
+            InquiryService.UpdateResult.Gone ->
+                ResponseEntity.status(HttpStatus.NOT_FOUND).body(ErrorBody("この記録は削除されています"))
+        }
 }
 
 /** 読めない JSON の時の返事。例外の中身（行・列・型の名前など）は返さない。 */
 @RestControllerAdvice
 class ApiErrorHandler {
-    @ExceptionHandler(HttpMessageNotReadableException::class)
+    // 番号の所に数字でないものが来た時も、同じ返事にする
+    @ExceptionHandler(HttpMessageNotReadableException::class, MethodArgumentTypeMismatchException::class)
     fun unreadable(): ResponseEntity<ErrorBody> =
         ResponseEntity.badRequest().body(ErrorBody("送られた内容を読み取れませんでした"))
 
