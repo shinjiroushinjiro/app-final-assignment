@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { nextTick, onMounted, ref, watch } from 'vue'
+import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
-  ApiError, changeStatus, fetchInquiries, GoneError, MESSAGE_FAILED, MESSAGE_UNCERTAIN, StaleError, UncertainError,
+  ApiError, changeStatus, deleteInquiry,fetchInquiries, GoneError, MESSAGE_FAILED, MESSAGE_UNCERTAIN, StaleError, UncertainError,
   type Inquiry, type Staff, type StatusAction,
 } from './api'
 import InquiryEditForm from './InquiryEditForm.vue'
@@ -62,8 +62,39 @@ function startEdit(inquiry: Inquiry) {
   else show()
 }
 
+// この画面で保存・削除した回数。読み直しの返事が、それより古ければ使わない
+let changes = 0
+const updatedAt = ref('') // 一覧を最後に読めた時刻
+const refreshFailed = ref(false)
+let refreshing = false
+
+function markUpdated() {
+  updatedAt.value = new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', hour: '2-digit', minute: '2-digit' })
+    .format(new Date())
+  refreshFailed.value = false
+}
+
+/** 画面に戻った時に、静かに読み直す。打っている欄は変えない。 */
+async function refresh() {
+  if (refreshing || loading.value || busyId.value !== null || document.visibilityState === 'hidden') return
+  refreshing = true
+  const before = changes
+  try {
+    const fresh = await fetchInquiries()
+    if (before !== changes) return // 読んでいる間に保存した。古い返事で上書きしない
+    items.value = fresh
+    listError.value = ''
+    markUpdated()
+  } catch {
+    refreshFailed.value = true // 今の一覧は残す
+  } finally {
+    refreshing = false
+  }
+}
+
 /** 返ってきた内容で、一覧の行を置き換える。 */
 function replace(inquiry: Inquiry) {
+  changes++
   items.value = items.value.map((item) => (item.id === inquiry.id ? inquiry : item))
 }
 
@@ -93,6 +124,7 @@ async function load() {
     // 読んでいる間に登録した行は、古い一覧に無くても残す
     const added = items.value.filter((item) => !known.has(item.id) && !fresh.some((f) => f.id === item.id))
     items.value = [...added, ...fresh]
+    markUpdated()
   } catch (e) {
     // 理由は短い日本語だけ。内部の情報は出さない
     listError.value = e instanceof ApiError ? e.message : MESSAGE_FAILED
@@ -102,6 +134,14 @@ async function load() {
 }
 
 onMounted(load)
+onMounted(() => {
+  window.addEventListener('focus', refresh)
+  document.addEventListener('visibilitychange', refresh)
+})
+onUnmounted(() => {
+  window.removeEventListener('focus', refresh)
+  document.removeEventListener('visibilitychange', refresh)
+})
 // ログインし直した後に、入口（AuthGate.vue）が呼ぶ
 defineExpose({ load })
 
@@ -133,9 +173,40 @@ async function onStatus(inquiry: Inquiry, action: StatusAction) {
   }
 }
 
+/** 削除する（確認は、一覧の中で済んでいる）。 */
+async function onRemove(inquiry: Inquiry) {
+  if (busyId.value !== null) return
+  busyId.value = inquiry.id
+  notice.value = ''
+  moved.value = ''
+  const drop = () => {
+    changes++
+    items.value = items.value.filter((item) => item.id !== inquiry.id)
+  }
+  try {
+    await deleteInquiry(inquiry.id, inquiry.version)
+    drop()
+    notice.value = '削除しました。'
+  } catch (e) {
+    if (e instanceof GoneError) drop() // ほかで先に消されていた
+    const stale = e instanceof StaleError
+    if (stale) notice.value = 'ほかで変更されていたため、削除していません。下の一覧を確かめて、もう一度押してください。'
+    else notice.value = e instanceof ApiError ? e.message : MESSAGE_FAILED
+    if (stale || e instanceof UncertainError) await load()
+  } finally {
+    busyId.value = null
+    void nextTick(() => {
+      const active = document.activeElement
+      if (!active || active === document.body || active.closest('table')) list.value?.focusRow(inquiry.id)
+    })
+  }
+}
+
 /** 登録できたら、返ってきた 1 件を先頭（新しい順）に足して、入力欄を閉じる。 */
 function onSaved(inquiry: Inquiry) {
-  items.value = [inquiry, ...items.value]
+  changes++
+  // 返事より先に読み直していた時に、同じ行が 2 つにならないようにする
+  items.value = [inquiry, ...items.value.filter((item) => item.id !== inquiry.id)]
   closeForm()
   tellWhere(inquiry, (label) => `登録しました。「${label}」にあります。`)
   // 一覧が読めていないままだと、この 1 件しか無いように見える。読み直す
@@ -188,6 +259,11 @@ async function onAbandon(pending: Promise<unknown>, close: () => void = closeFor
 
     <main>
       <div class="actions">
+        <span
+          v-if="updatedAt"
+          class="note updated"
+          data-testid="updated"
+        >最終更新 {{ updatedAt }}{{ refreshFailed ? '（最新の内容を読み込めませんでした）' : '' }}</span>
         <button
           v-if="!formOpen"
           ref="openButton"
@@ -240,6 +316,7 @@ async function onAbandon(pending: Promise<unknown>, close: () => void = closeFor
         :busy-id="busyId"
         @edit="startEdit"
         @status="onStatus"
+        @remove="onRemove"
       />
     </main>
   </div>
@@ -251,6 +328,7 @@ async function onAbandon(pending: Promise<unknown>, close: () => void = closeFor
 .brand svg { width: 34px; height: 34px; flex: none; }
 .brand h1 { margin: 0; font-size: 1.15em; }
 .end { margin-left: auto; flex: none; }
-.actions { display: flex; justify-content: flex-end; min-height: 42px; }
+.actions { display: flex; justify-content: flex-end; align-items: center; gap: 10px; min-height: 42px; }
+.updated { margin-right: auto; }
 .notice { margin: 10px 0; padding: 10px 14px; border: 1px solid var(--button-line); border-radius: 12px; background: var(--hold); font-weight: bold; }
 </style>

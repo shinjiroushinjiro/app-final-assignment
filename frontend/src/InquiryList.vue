@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import type { Inquiry, InquiryStatus, StatusAction } from './api'
 import { dueLabel, inTab, sortForList, STATUS_LABELS, TABS, type Tab } from './order'
 import { formatPickup, formatReceived, METHOD_LABELS, missingFields, todayInJapan, WAY_LABELS } from './text'
@@ -12,7 +12,32 @@ const props = defineProps<{
   editingId?: number | null // 編集の欄を開いている記録（状態のボタンを止める）
   busyId?: number | null // 状態を変えている途中の記録（二重に押せないように）
 }>()
-const emit = defineEmits<{ edit: [inquiry: Inquiry]; status: [inquiry: Inquiry, action: StatusAction] }>()
+const emit = defineEmits<{
+  edit: [inquiry: Inquiry]
+  status: [inquiry: Inquiry, action: StatusAction]
+  remove: [inquiry: Inquiry]
+}>()
+
+const confirmingId = ref<number | null>(null) // 削除の確認を出している記録
+
+/** 削除の前に確かめる。カーソルは、消さない方（やめる）に置く。 */
+function askDelete(id: number) {
+  confirmingId.value = id
+  void nextTick(() => table.value?.querySelector<HTMLButtonElement>('[data-testid="delete-no"]')?.focus())
+}
+
+function keepRecord() {
+  confirmingId.value = null
+  void nextTick(() => table.value?.querySelector<HTMLButtonElement>('[data-testid="delete"]')?.focus())
+}
+
+function confirmDelete(item: Inquiry) {
+  confirmingId.value = null
+  emit('remove', item)
+}
+
+/** まだ渡していない記録だけ、取りやめにできる。 */
+const canCancel = (item: Inquiry) => ['ON_HOLD', 'ACCEPTED', 'CONSULTING'].includes(item.status)
 
 const openId = ref<number | null>(null)
 const table = ref<HTMLTableElement | null>(null)
@@ -30,6 +55,7 @@ const tabLabel = (key: Tab) => (key === 'ALL' ? 'すべて' : STATUS_LABELS[key]
 
 function toggle(id: number) {
   openId.value = openId.value === id ? null : id
+  confirmingId.value = null
 }
 
 /** 保存や「やめる」の後、開いていた行にカーソルを戻す。 */
@@ -183,6 +209,11 @@ function statusOf(status: InquiryStatus) {
             >
               <td>
                 <span :class="['badge', statusOf(item.status).css]">{{ statusOf(item.status).label }}</span>
+                <span
+                  v-if="item.cancelled"
+                  class="cancelled"
+                  data-testid="cancelled"
+                >取りやめ</span>
               </td>
               <!-- 名前が空の行は、薄い字で「（名前なし）」と出す（空欄だと、読み込み中か消えたのか迷うため） -->
               <td>
@@ -298,6 +329,49 @@ function statusOf(status: InquiryStatus) {
                   >
                     {{ item.id === busyId ? '保存中…' : '完了を取り消す' }}
                   </button>
+                  <!-- 押し間違えないよう、取りやめと削除は右に離して置く -->
+                  <span class="spacer" />
+                  <button
+                    v-if="canCancel(item)"
+                    type="button"
+                    data-testid="cancel-order"
+                    :disabled="item.id === editingId || item.id === busyId"
+                    @click="emit('status', item, 'cancel')"
+                  >
+                    注文の取りやめ
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="delete"
+                    :disabled="item.id === editingId || item.id === busyId"
+                    @click="askDelete(item.id)"
+                  >
+                    記録を削除
+                  </button>
+                </div>
+                <div
+                  v-if="confirmingId === item.id"
+                  class="confirm"
+                  role="alertdialog"
+                  aria-label="削除の確認"
+                  @keydown.esc="keepRecord"
+                >
+                  <p>{{ item.customerName || '（名前なし）' }}（{{ item.phone }}）を削除します。元に戻せません。</p>
+                  <button
+                    type="button"
+                    class="danger"
+                    data-testid="delete-yes"
+                    @click="confirmDelete(item)"
+                  >
+                    削除する
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="delete-no"
+                    @click="keepRecord"
+                  >
+                    やめる
+                  </button>
                 </div>
                 <span
                   v-if="!canEdit"
@@ -370,5 +444,10 @@ th:last-child, td[data-testid="paid"] { white-space: nowrap; }
 .s-done { background: var(--done); }
 .s-unpaid { background: var(--unpaid); color: var(--unpaid-text); }
 .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.spacer { margin-left: auto; }
+.cancelled { display: inline-block; margin-left: 6px; padding: 1px 6px; border: 1px solid var(--sub); border-radius: 6px; font-size: 0.8em; }
+.confirm { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; padding: 10px 14px; border: 2px solid var(--unpaid-text); border-radius: 12px; background: var(--panel); }
+.confirm p { flex-basis: 100%; margin: 0; font-weight: bold; }
+.danger { border-color: var(--unpaid-text); color: var(--unpaid-text); font-weight: bold; }
 .unpaid-note { color: var(--unpaid-text); }
 </style>

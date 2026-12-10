@@ -182,6 +182,16 @@ class InquiryStoreDbTest {
     }
 
     @Test
+    fun `取りやめの印と削除は、本物の DB でも版の番号が合う時だけ`() {
+        val saved = store.add(NewInquiry(null, "09000000000"), LocalDateTime.parse("2026-12-09T21:30:00"))
+        assertTrue(store.changeStatus(saved.id, 1, InquiryStatus.DONE, cancelled = true))
+        assertEquals(saved.copy(status = InquiryStatus.DONE, cancelled = true, version = 2), store.find(saved.id))
+        assertFalse(store.delete(saved.id, 1))
+        assertTrue(store.delete(saved.id, 2))
+        assertEquals(null, store.find(saved.id))
+    }
+
+    @Test
     fun `登録から一覧まで、窓口を通して本物の DB で動く`() {
         val before = LocalDateTime.now(InquiryService.APP_ZONE).minusSeconds(5)
         mockMvc.perform(

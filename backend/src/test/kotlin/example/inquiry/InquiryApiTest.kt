@@ -11,6 +11,7 @@ import org.springframework.context.annotation.Primary
 import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
@@ -74,12 +75,17 @@ class InMemoryInquiryStore : InquiryStore {
         return true
     }
 
-    override fun changeStatus(id: Long, expectedVersion: Int, status: InquiryStatus): Boolean {
+    override fun changeStatus(id: Long, expectedVersion: Int, status: InquiryStatus, cancelled: Boolean): Boolean {
         failure?.let { throw it }
         val i = items.indexOfFirst { it.id == id && it.version == expectedVersion }
         if (i < 0) return false
-        items[i] = items[i].copy(status = status, version = expectedVersion + 1)
+        items[i] = items[i].copy(status = status, cancelled = cancelled, version = expectedVersion + 1)
         return true
+    }
+
+    override fun delete(id: Long, expectedVersion: Int): Boolean {
+        failure?.let { throw it }
+        return items.removeIf { it.id == id && it.version == expectedVersion }
     }
 
     private fun sortedNewestFirst(limit: Int): List<Inquiry> =
@@ -510,6 +516,40 @@ class InquiryApiTest {
                 .andExpect(jsonPath("$.message").value(message))
         }
         assertEquals(LocalDateTime.parse("2026-12-01T09:30"), store.items.single().receivedAt)
+    }
+
+    @Test
+    fun `取りやめは印を付けて完了にする。直しても完了のまま。取り消すと中身で戻り、完了と未払いは取りやめられない`() {
+        addOne()
+        mockMvc.perform(press("cancel", 1))
+            .andExpect(jsonPath("$.status").value("DONE"))
+            .andExpect(jsonPath("$.cancelled").value(true))
+        mockMvc.perform(press("cancel", 2)).andExpect(status().isBadRequest)
+        mockMvc.perform(change(body(2, full)))
+            .andExpect(jsonPath("$.status").value("DONE"))
+            .andExpect(jsonPath("$.cancelled").value(true))
+        mockMvc.perform(press("reopen", 3))
+            .andExpect(jsonPath("$.status").value("ACCEPTED"))
+            .andExpect(jsonPath("$.cancelled").value(false))
+        mockMvc.perform(press("complete", 4)).andExpect(jsonPath("$.status").value("UNPAID"))
+        mockMvc.perform(press("cancel", 5))
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.message").value("この状態では、取りやめにできません"))
+    }
+
+    @Test
+    fun `削除は版の番号が合う時だけ。古い版・番号なし・無い記録では何も消えない`() {
+        addOne()
+        fun remove(path: String, origin: String = "http://127.0.0.1:5173") =
+            delete(path).header("Host", "127.0.0.1:8080").header("Origin", origin)
+        mockMvc.perform(remove("/api/inquiries/1")).andExpect(status().isBadRequest)
+        mockMvc.perform(remove("/api/inquiries/1?version=9")).andExpect(status().isConflict)
+        mockMvc.perform(remove("/api/inquiries/2?version=1")).andExpect(status().isNotFound)
+        mockMvc.perform(remove("/api/inquiries/1?version=1", "http://evil.example")).andExpect(status().isForbidden)
+        assertEquals(1, store.items.size)
+        mockMvc.perform(remove("/api/inquiries/1?version=1")).andExpect(status().isNoContent)
+        assertTrue(store.items.isEmpty())
+        mockMvc.perform(remove("/api/inquiries/1?version=1")).andExpect(status().isNotFound)
     }
 
     @Test
