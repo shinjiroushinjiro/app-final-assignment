@@ -154,6 +154,11 @@ function cancel() {
     @focusin="rememberInput"
     @focusout="leaveContact"
   >
+    <!-- 編集の欄と取り違えないように、何の欄かを薄い緑の帯で出す -->
+    <div class="title">
+      <h2>電話の登録（新しい問い合わせ）</h2>
+    </div>
+
     <!-- 欄が長いので、同じボタンを上と下の両方に置く -->
     <div class="top">
       <p
@@ -287,6 +292,8 @@ function cancel() {
 
 <style scoped>
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px; max-width: 1076px; margin: 10px auto; }
+.title { margin: -18px -18px 12px; padding: 10px 18px; border-radius: 17px 17px 0 0; background: var(--head); }
+.title h2 { margin: 0; font-size: 1.15em; }
 /* 登録の 2 つのボタンは真ん中。「受けた人」は左、「やめる」は右 */
 .top, .bottom { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; }
 .top { margin-bottom: 12px; }
