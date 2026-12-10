@@ -449,9 +449,12 @@ async function onAbandon(pending: Promise<unknown>, close: () => void = closeFor
 .actions > * { grid-row: 1; }
 /* 下にスクロールしていても、すぐ押せるように、上に残す（登録の欄を開いている間は、ボタンが無いので残さない） */
 .actions.stuck { position: sticky; top: 0; z-index: 8; background: var(--bg); padding: 4px 0; }
+/* 重ねている間は、後ろの「＋ 登録」を隠す（ボタンが 2 つあるように見えないように） */
+.actions[inert] .primary { visibility: hidden; }
 /* 編集の欄を重ねる幕。欄が画面より長い時は、カードの所だけがスクロールする（上のボタンは動かない） */
-.overlay { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; gap: 10px; padding: 12px; background: rgb(0 0 0 / 45%); }
-.sheet { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+/* ボタンとカードは、まとめて上下の真ん中（上と下のすき間が同じ） */
+.overlay { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; justify-content: center; gap: 10px; padding: 12px; background: rgb(0 0 0 / 45%); }
+.sheet { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .call { flex: none; align-self: center; min-width: 280px; min-height: 64px; border: 5px solid var(--main); background: var(--panel); font-size: 1.35em; font-weight: bold; }
 @media (max-width: 700px) { .actions.stuck { position: static; } }
 .updated { grid-column: 1; }

@@ -207,6 +207,18 @@ describe('画面: 書き足し', () => {
     expect(v.element.querySelector('.brand')?.hasAttribute('inert')).toBe(false)
   })
 
+  it('足りない欄にだけ印を付け、入れると外れる', async () => {
+    const v = await openEdit(record({}))
+    const lack = (selector: string) => v.element.querySelector(selector)!.classList.contains('lack')
+    expect(lack('input[name="budget"]')).toBe(true)
+    expect(lack('[data-testid="slot"]')).toBe(true)
+    expect(lack('input[name="name"]')).toBe(false)
+    const budget = v.input('budget')
+    budget.value = '3000円'
+    budget.dispatchEvent(new Event('input'))
+    await vi.waitFor(() => expect(lack('input[name="budget"]')).toBe(false))
+  })
+
   it('開くボタンの言葉は「編集」だけ', async () => {
     const v = await openList(record({}))
     expect(v.text('edit').trim()).toBe('編集')

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // 書き足し（機能 F-3）。入力欄の並びは、登録と同じ部品（InquiryFields.vue）。
-import { computed, nextTick, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import {
   ApiError, fetchInquiries, GoneError, MESSAGE_FAILED, StaleError, UncertainError, updateInquiry,
   type Inquiry, type InquiryInput, type InquiryStatus,
@@ -131,6 +131,20 @@ const FIELD_OF: Record<string, string> = {
   受取の時刻: '[data-testid="slot"]', 受け取り方: '[name="receiveWay"]', 都道府県: '[name="prefecture"]',
   市区町村と番地: '[name="city"]', 支払い方法: '[name="paymentMethod"]',
 }
+
+// 案内に出ている欄は、枠を黄色にする（渡し終えた・取りやめた記録と、電話する約束がある時は、案内に出ないので付けない）
+const lacking = computed(() => {
+  if (cancelled.value || status.value === 'DONE' || status.value === 'UNPAID' || values.callRequested) return []
+  return missing.value
+})
+
+function markLacking() {
+  form.value?.querySelectorAll('.lack').forEach((e) => e.classList.remove('lack'))
+  for (const name of lacking.value) form.value?.querySelector(FIELD_OF[name] ?? '[data-none]')?.classList.add('lack')
+}
+// 配達を選ぶと欄が増えるので、画面を描いた後に付ける
+watch(() => [lacking.value.join(), values.receiveWay], markLacking, { flush: 'post' })
+onMounted(markLacking)
 
 /** 開いたら、次に埋める欄にカーソルを置く。全部あれば、お名前。 */
 onMounted(() => {
@@ -447,6 +461,8 @@ defineExpose({ requestClose })
 .state { margin-left: 8px; padding: 1px 10px; border: 1px solid var(--sub); border-radius: 6px; font-size: 0.85em; white-space: nowrap; }
 /* 保存のボタンは真ん中。案内の文は上の行、「やめる」は右 */
 .top { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-bottom: 12px; }
+/* 足りない欄は、薄い黄色の地と枠（欄の部品の中なので :deep） */
+.panel :deep(.lack) { background: #fff8dc; border: 2px solid #e9c64d; }
 /* 案内は、欄の見出し（メモなど）と同じ小さい字 */
 .need { align-self: stretch; margin: 0; font-size: 0.85em; color: var(--sub); }
 .bottom { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; }
