@@ -15,7 +15,6 @@ const emit = defineEmits<{
   refreshed: [inquiry: Inquiry] // 読み直した最新の内容（一覧の行も直す）
   closed: []
   abandon: [pending: Promise<unknown>] // 返事を待つ間に閉じた（保存されるかもしれない）
-  register: [] // 編集の途中で、電話が来た
 }>()
 
 // 見出しの帯の色（一覧の状態の色と同じ）
@@ -285,13 +284,6 @@ defineExpose({ requestClose })
         編集中: {{ item.customerName || '（名前なし）' }}　{{ item.phone }}
         <span class="state">{{ STATUS_LABELS[status] }}</span>
       </h2>
-      <button
-        type="button"
-        data-testid="register-from-edit"
-        @click="emit('register')"
-      >
-        ＋ 登録（電話が来た）
-      </button>
     </div>
 
     <!-- 欄が長いので、同じボタンを上と下の両方に置く -->
@@ -448,7 +440,7 @@ defineExpose({ requestClose })
 
 <style scoped>
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px; max-width: 1076px; margin: 0 auto; }
-.title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: -18px -18px 12px; padding: 10px 18px; border-radius: 17px 17px 0 0; }
+.title { margin: -18px -18px 12px; padding: 10px 18px; border-radius: 17px 17px 0 0; }
 .title h2 { margin: 0; font-size: 1.15em; overflow-wrap: anywhere; }
 .state { margin-left: 8px; padding: 1px 10px; border: 1px solid var(--sub); border-radius: 6px; font-size: 0.85em; white-space: nowrap; }
 /* 保存のボタンは真ん中。案内の文は上の行、「やめる」は右 */

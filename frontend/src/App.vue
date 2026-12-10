@@ -395,16 +395,26 @@ async function onAbandon(pending: Promise<unknown>, close: () => void = closeFor
         v-if="editing && !formOpen"
         class="overlay"
       >
-        <InquiryEditForm
-          ref="editForm"
-          :key="editing.id"
-          :item="editing"
-          @saved="onEdited"
-          @refreshed="replace"
-          @closed="closeEdit"
-          @abandon="(pending: Promise<unknown>) => onAbandon(pending, closeEdit)"
-          @register="openForm"
-        />
+        <!-- 電話が来たらすぐ押せるように、カードの外の上（「＋ 登録」と同じ場所と大きさ）に置く -->
+        <button
+          type="button"
+          class="call"
+          data-testid="register-from-edit"
+          @click="openForm"
+        >
+          ＋ 登録（電話が来た）
+        </button>
+        <div class="sheet">
+          <InquiryEditForm
+            ref="editForm"
+            :key="editing.id"
+            :item="editing"
+            @saved="onEdited"
+            @refreshed="replace"
+            @closed="closeEdit"
+            @abandon="(pending: Promise<unknown>) => onAbandon(pending, closeEdit)"
+          />
+        </div>
       </div>
 
       <InquiryList
@@ -439,8 +449,10 @@ async function onAbandon(pending: Promise<unknown>, close: () => void = closeFor
 .actions > * { grid-row: 1; }
 /* 下にスクロールしていても、すぐ押せるように、上に残す（登録の欄を開いている間は、ボタンが無いので残さない） */
 .actions.stuck { position: sticky; top: 0; z-index: 8; background: var(--bg); padding: 4px 0; }
-/* 編集の欄を重ねる幕。欄が画面より長い時は、幕の中でスクロールする */
-.overlay { position: fixed; inset: 0; z-index: 20; overflow-y: auto; overscroll-behavior: contain; padding: 14px 12px; background: rgb(0 0 0 / 45%); }
+/* 編集の欄を重ねる幕。欄が画面より長い時は、カードの所だけがスクロールする（上のボタンは動かない） */
+.overlay { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; gap: 10px; padding: 12px; background: rgb(0 0 0 / 45%); }
+.sheet { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.call { flex: none; align-self: center; min-width: 280px; min-height: 64px; border: 5px solid var(--main); background: var(--panel); font-size: 1.35em; font-weight: bold; }
 @media (max-width: 700px) { .actions.stuck { position: static; } }
 .updated { grid-column: 1; }
 .actions .primary { grid-column: 2; min-width: 280px; min-height: 64px; font-size: 1.35em; font-weight: bold; }
