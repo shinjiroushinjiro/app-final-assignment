@@ -86,6 +86,12 @@ describe('画面: タブ', () => {
     await vi.waitFor(() => expect(v.get('[data-testid="empty-tab"]').textContent).toContain('ありません'))
   })
 
+  it('配達は「受け取り」に赤い線を引く。来店には引かない', async () => {
+    const v = await open([record(1, { receiveWay: 'DELIVERY' }), record(2, { receiveWay: 'VISIT' })])
+    const marked = [...v.element.querySelectorAll('[data-head="受け取り"] .mark')].map((e) => e.textContent?.trim())
+    expect(marked).toEqual(['配達'])
+  })
+
   it('保存して今の一覧から消える時は、タブを変えずに、移った先を知らせる', async () => {
     const v = await open([record(2)], json(record(2, { status: 'ACCEPTED', version: 2 })))
     v.tab('ON_HOLD').click()
