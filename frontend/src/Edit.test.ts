@@ -48,6 +48,9 @@ async function openList(item = record(), ...replies: (Response | Error | Promise
   const element = view.element
   const get = <T extends Element = HTMLButtonElement>(selector: string) => pick<T>(element, selector)
   const has = (selector: string) => element.querySelector(selector) !== null
+  await vi.waitFor(() => get('[data-testid="row"], [data-testid="done-fold"]'))
+  // 完了の記録は、下にたたんである
+  if (!element.querySelector('[data-testid="row"]')) get('[data-testid="done-fold"]').click()
   await vi.waitFor(() => get('[data-testid="row"]'))
   get('[data-testid="row"]').click()
   await vi.waitFor(() => get('[data-testid="edit"]'))
