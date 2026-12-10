@@ -10,15 +10,15 @@
 |---|---|---|---|---|
 | 言語の土台 | Java（LTS） | 25 | 25.0.5.1（入っている） | [Corretto](https://aws.amazon.com/corretto/faqs/)。27 は LTS でないので使わない |
 | 裏側の言語 | Kotlin | 2.4.21 | 導入済み（`backend/`。2026-12-09） | Spring Boot 4.2.0 が標準で使う版（要約で確認。ページ本文の逐語は未確認）。[最新は 2.5.0](https://kotlinlang.org/docs/releases.html)（2026-12-02）だが、Spring Boot との組み合わせが書かれていないので使わない。勧告は 0 件。Apache 2.0 |
-| 裏側の枠組み | Spring Boot | 4.2.0 | 導入済み（実行時の部品 78 個は OSV で 0 件） | [必要な環境](https://docs.spring.io/spring-boot/system-requirements.html)（Java 17〜27、Gradle 8.14 以上か 9.x）。GitHub に勧告は 0 件。`spring.io/security` は一覧の一部だけ確認。ライセンスとサポート期限は未確認 |
+| 裏側の枠組み | Spring Boot | 4.2.0 | 導入済み（実行時の部品は OSV で 0 件。2026-12-10 は 62 個） | [必要な環境](https://docs.spring.io/spring-boot/system-requirements.html)（Java 17〜27、Gradle 8.14 以上か 9.x）。GitHub に勧告は 0 件。`spring.io/security` は一覧の一部だけ確認。Apache-2.0（POM で確認。2026-12-10）。サポート期限は未確認 |
 | ログインの守り | Spring Security（`spring-boot-starter-security`） | 7.2.0（Spring Boot の管理） | 導入済み（段階 4。2026-12-10。入れた後の OSV も 0 件） | Apache-2.0。パスワードは BCrypt で保存。別サイトからの書き換え対策（CSRF）も使う |
 | 組み立ての道具 | Gradle | 9.9.3（Wrapper で使う。PC には入れない） | 導入済み（本体と wrapper の jar は公式の検査値と一致） | [一覧](https://gradle.org/releases/)。Java 25 は 9.1.0 以降で動く。2026 年の勧告 11 件は 9.9.2 以上で修正済み。Kotlin プラグインが公式に対応と書く上限（Kotlin 2.4.21 は 9.7.0）を超えるが、**2026-12-09 に実際のビルドとテスト（手元と CI）で動くことを確認した**。Apache 2.0 |
 | 表の管理 | Flyway（`flyway-core`・`flyway-mysql`） | 12.11.0（Spring Boot の管理） | 導入済み | Apache-2.0（GitHub と親 POM で確認）。OSV 0 件。**Flyway は MySQL 9.7 を確認済みとしていない（警告）が、実際に動いた**。最新は 13.13.0。表は SQL のファイル（`backend/src/main/resources/db/migration`）で作る。案を選んだ理由は [第 6 回](quality-review/06-db-foundation.md)。逃げ道: 問題が出たら、まず版の変更。無理なら Liquibase（ライセンスは未確認） |
 | DB への接続 | MariaDB Connector/J | 3.5.11（Spring Boot の管理） | 導入済み | LGPL-2.1 以降（公式の POM）。OSV 0 件。MySQL 9.7 で動作確認済み。MySQL Connector/J（GPLv2 + Universal FOSS Exception）は、LICENSE を付けない方針と合うか不明なので使わない。最新の 4.0.0 は新しい大きな版のため使わない |
 | 画面の道具の土台 | Node.js（LTS） | 26（今の 26.14.0 のまま） | 26.14.0（入っている） | [一覧](https://nodejs.org/en/about/previous-releases)。10・11 月のセキュリティ修正は入っている。**12 月 9 日の修正が予告されている。出たら内容を確認し、更新は承認を得てから**。ライセンスは未確認 |
 | 画面 | Vue / Vite / @vitejs/plugin-vue | 3.5.47 / 8.4.2 / 6.1.1 | 導入済み（`frontend/`。2026-12-09） | [Vue](https://github.com/vuejs/core/releases/latest)、[Vite](https://vite.dev/releases)。MIT。Vite の 2026 年の勧告は、8.4 系が影響範囲に入っていない（修正済みとの明記はない）。Vue の勧告 2 件はサーバー側の描画（SSR）だけで、使わない。Vite の開発サーバーに `--host` を付けない |
-| 画面の言語 | TypeScript / vue-tsc | 6.0.3 / 3.4.1 | 導入済み（vue-tsc での型の確認とビルドが通った） | [最新は 7.0.2](https://github.com/microsoft/TypeScript/releases/latest)だが、typescript-eslint が対応する TypeScript は 6.1.0 未満なので、6.0.3 を使う。TypeScript の勧告は 0 件。ライセンスは未確認 |
-| データベース | MySQL（LTS） | 9.7.4.1（自分の PC は Docker の公式イメージ `mysql:9.7.4.1`。`127.0.0.1:3306` だけ） | 導入済み（`docker-compose.yml`。2026-12-09）。イメージの付属品に勧告 45 件、MySQL 本体は 0 件。そのまま使うと決めた（[第 5 回](quality-review/05-mysql-docker.md)） | [LTS は 8.4 と 9.7](https://dev.mysql.com/doc/refman/en/mysql-releases.html)。[RDS は 9.7.4 まで](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/MySQL.Concepts.VersionMgmt.html)。AWS での版は、AWS を作る時に確かめる。タグ `latest` は別の系列なので使わない。Oracle の四半期ごとの修正の案内は読めず、未確認。ライセンスは未確認。無料プランで使えるかは未確認 |
+| 画面の言語 | TypeScript / vue-tsc | 6.0.3 / 3.4.1 | 導入済み（vue-tsc での型の確認とビルドが通った） | [最新は 7.0.2](https://github.com/microsoft/TypeScript/releases/latest)だが、typescript-eslint が対応する TypeScript は 6.1.0 未満なので、6.0.3 を使う。TypeScript の勧告は 0 件。Apache-2.0（`package-lock.json` で確認。2026-12-10） |
+| データベース | MySQL（LTS） | 9.7.4.1（自分の PC は Docker の公式イメージ `mysql:9.7.4.1`。`127.0.0.1:3306` だけ） | 導入済み（`docker-compose.yml`。2026-12-09）。イメージの付属品に勧告 45 件、MySQL 本体は 0 件。そのまま使うと決めた（[第 5 回](quality-review/05-mysql-docker.md)） | [LTS は 8.4 と 9.7](https://dev.mysql.com/doc/refman/en/mysql-releases.html)。[RDS は 9.7.4 まで](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/MySQL.Concepts.VersionMgmt.html)。AWS での版は、AWS を作る時に確かめる。タグ `latest` は別の系列なので使わない。Oracle の四半期ごとの修正の案内は読めず、未確認。GPLv2（FOSS の例外つき。イメージの中の文で確認。通信で使うだけで配らない）。無料プランで使えるかは未確認 |
 | AWS の設計図 | Terraform | 1.17.3 | 1.17.2（更新するかは承認を得てから） | [最新](https://github.com/hashicorp/terraform/releases/latest) |
 | Web サーバー | Nginx | AWS の入れ物にある版 | 使わない | 版は未確認 |
 | 画面の点検・テスト | ESLint / eslint-plugin-vue / typescript-eslint / Vitest / jsdom | 10.16.0 / 10.13.0 / 8.75.0 / 5.1.2 / 31.0.1 | 導入済み | すべて MIT。2026-12-09 に、依存関係の解決と `npm audit` で、組み合わせの矛盾と脆弱性が 0 件と確認（入れる前）。**入れた後も `npm audit` で 0 件**（195 個の部品。取得元はすべて公式のレジストリ、全部に検査値あり、インストール時のスクリプトは止めた。持つのは macOS 専用の `fsevents` だけ）。CI でも毎回調べる。`@vue/test-utils` は、間接的な部品に脆弱性（中程度）が残るので使わない |
@@ -102,7 +102,7 @@
 | F-11 | メモ欄 | 返事の方法、連絡の約束、パートの報告、特別な要望を書く（「こちらから電話」のメモは別） | ○ |
 | F-12 | 過去の名前・電話番号の呼び出し | 打つと、登録済みの候補が出る。登録の欄で、名前は 2 文字、番号は 4 けたから、新しい順に 3 件まで。今の一覧（1,000 件）の中から探し、ハイフンの有無は無視する（2026-12-10） | △ |
 | F-14 | 相談の色分け | 相談の問い合わせを、色と「相談」の文字で見分ける（未払いとは別の色） | ○（仮） |
-| F-15 | 郵便番号から住所の自動入力 | 郵便番号を打つと住所が出る（日本郵便が公開している郵便番号データをアプリに持つ。外のサービスには送らない）。まず自分の PC で作る。AWS で料金が高くなるようなら、AWS のデータベースにはデータを入れない（住所は手で入力できる）。データの更新: 日本郵便の説明書きに、町域名の変更で郵便番号が変わる可能性があるとあり、本来は定期的な更新が要る。ユーザーの言葉の要旨（2026-12-09）: 学習のために導入した。本来は定期的な更新が必要だが、今回は考えないものとする。取り込んだ日を残すかは、作る時に決める。利用の条件（アプリに組み込んでよいか）は未確認で、段階 7 の前に確かめる | △ |
+| F-15 | 郵便番号から住所の自動入力 | 郵便番号を打つと住所が出る（日本郵便が公開している郵便番号データをアプリに持つ。外のサービスには送らない）。まず自分の PC で作る。AWS で料金が高くなるようなら、AWS のデータベースにはデータを入れない（住所は手で入力できる）。データの更新: 日本郵便の説明書きに、町域名の変更で郵便番号が変わる可能性があるとあり、本来は定期的な更新が要る。ユーザーの言葉の要旨（2026-12-09）: 学習のために導入した。本来は定期的な更新が必要だが、今回は考えないものとする。取り込んだ日を残すかは、作る時に決める。利用の条件は 2026-12-10 に確かめた: 日本郵便の説明書きに「郵便番号データに限っては日本郵便株式会社は著作権を主張しません。自由に配布していただいて結構です。」とある（サイト全体の利用規約は読んでいない）。`https` でデータが取れることも確認。今は後回し（段階 7-2） | △ |
 
 区分: 必須（最低限、満たさなければいけない） → ○（必須ではないが、基本的に作る） → △（余力があれば）。
 F-1〜F-4 を必須にした理由: 最低限求めていることだから。F-9 を必須にした理由: 課題の条件だから。
@@ -229,6 +229,7 @@ app-final-assignment/
 ├── .gitignore
 ├── CLAUDE.md
 ├── README.md
+├── SECURITY.md     （弱い点の知らせ方）
 ├── .claude/        （作業の守りの設定）
 ├── .github/workflows/ （自動の確認 CI）
 ├── mock/

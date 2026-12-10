@@ -44,8 +44,11 @@ export function missingFields(values: {
   return required.filter(([ok]) => !ok).map(([, label]) => label)
 }
 
+/** 日本時間の今年。年を付けるかの判断に使う（見る人の PC の時計の地域に左右されない）。 */
+const yearInJapan = () => Number(todayInJapan().slice(0, 4))
+
 /** 受取日時を一覧の形にする（例: 12/24 午前中）。年が違えば年も付ける。 */
-export function formatPickup(date: string | null, time: string | null, thisYear: number = new Date().getFullYear()): string {
+export function formatPickup(date: string | null, time: string | null, thisYear: number = yearInJapan()): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date ?? '')
   const day = m ? `${Number(m[1]) === thisYear ? '' : `${m[1]}/`}${Number(m[2])}/${Number(m[3])}` : ''
   return [day, time ?? ''].filter(Boolean).join(' ') || '未記入'
@@ -56,7 +59,7 @@ export function formatPickup(date: string | null, time: string | null, thisYear:
  * 時差の変換はしない（Date で読むと、見る人の PC の時計に左右されるため。文字のまま切り出す）。
  * 今年でなければ、年も付ける。形が違う時は、元の文字のまま返す。
  */
-export function formatReceived(iso: string, thisYear: number = new Date().getFullYear()): string {
+export function formatReceived(iso: string, thisYear: number = yearInJapan()): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(iso)
   if (!m) return iso
   const [, year, month, day, hour, minute] = m
