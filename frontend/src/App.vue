@@ -264,11 +264,15 @@ async function onAbandon(pending: Promise<unknown>, close: () => void = closeFor
           class="note updated"
           data-testid="updated"
         >最終更新 {{ updatedAt }}{{ refreshFailed ? '（最新の内容を読み込めませんでした）' : '' }}</span>
+        <span
+          class="note narrow-only"
+          data-testid="view-only"
+        >この幅は見るだけです。書き換えはパソコンで</span>
         <button
           v-if="!formOpen"
           ref="openButton"
           type="button"
-          class="primary"
+          class="primary pc-only"
           data-testid="open-form"
           @click="openForm"
         >
@@ -328,7 +332,7 @@ async function onAbandon(pending: Promise<unknown>, close: () => void = closeFor
 .brand svg { width: 34px; height: 34px; flex: none; }
 .brand h1 { margin: 0; font-size: 1.15em; }
 .end { margin-left: auto; flex: none; }
-.actions { display: flex; justify-content: flex-end; align-items: center; gap: 10px; min-height: 42px; }
+.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 10px; min-height: 42px; }
 .updated { margin-right: auto; }
 .notice { margin: 10px 0; padding: 10px 14px; border: 1px solid var(--button-line); border-radius: 12px; background: var(--hold); font-weight: bold; }
 </style>

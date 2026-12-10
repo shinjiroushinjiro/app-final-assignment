@@ -144,7 +144,7 @@ function statusOf(status: InquiryStatus) {
         class="empty"
         data-testid="empty"
       >
-        まだ問い合わせはありません。「＋ 登録」から残せます。
+        まだ問い合わせはありません。<span class="pc-only">「＋ 登録」から残せます。</span>
       </p>
       <p
         v-if="!loading && items.length > 0 && shown.length === 0 && done.length === 0"
@@ -301,7 +301,7 @@ function statusOf(status: InquiryStatus) {
                 >
                   未払いのため完了にできません。支払いを「済み」にして保存すると、受付中に戻ります。
                 </p>
-                <div class="buttons">
+                <div class="buttons pc-only">
                   <button
                     v-if="item.status === 'ACCEPTED'"
                     type="button"
@@ -351,7 +351,7 @@ function statusOf(status: InquiryStatus) {
                 </div>
                 <div
                   v-if="confirmingId === item.id"
-                  class="confirm"
+                  class="confirm pc-only"
                   role="alertdialog"
                   aria-label="削除の確認"
                   @keydown.esc="keepRecord"
@@ -375,7 +375,7 @@ function statusOf(status: InquiryStatus) {
                 </div>
                 <span
                   v-if="!canEdit"
-                  class="note"
+                  class="note pc-only"
                 >登録の欄を閉じると、編集できます</span>
               </td>
             </tr>
