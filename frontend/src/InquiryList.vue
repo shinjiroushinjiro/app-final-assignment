@@ -306,7 +306,7 @@ function statusOf(status: InquiryStatus) {
                   class="need"
                   data-testid="need-row"
                 >
-                  受付中にするには: {{ needed(item).join('・') }}
+                  ※ 受付中にするには、「編集」を押して次の欄を入力してください: {{ needed(item).join('・') }}
                 </p>
                 <p
                   v-if="item.status === 'UNPAID'"
@@ -452,7 +452,7 @@ tr:last-child td { border-bottom: 0; }
 dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; margin: 0 0 10px; }
 dt { color: var(--sub); font-size: 0.85em; }
 dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
-.need { margin: 0 0 10px; font-weight: bold; }
+.need { margin: 0 0 10px; font-size: 0.85em; color: var(--sub); }
 /* 短い値の欄は折り返さない（「なし」が縦に割れないように）。長くなる名前・用件・予算に幅を回す */
 .row td:first-child, td[data-testid="phone"], td[data-label]:not([data-label="予算"]), .pickup { white-space: nowrap; }
 /* お名前は 10 文字までなので、1 行に収まる幅を取る（前からある長い名前は折り返す） */

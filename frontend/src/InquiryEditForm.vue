@@ -110,9 +110,11 @@ const needText = computed(() => {
     if (!values.paid) return status.value === 'DONE' ? '保存すると「未払い」になります' : '保存しても「未払い」のままです'
     if (status.value === 'DONE') return '保存しても「完了」のままです'
   }
-  const lead = status.value === 'CONSULTING' ? '相談中のままにするには「相談中のまま保存」。' : ''
+  const lead = status.value === 'CONSULTING' ? '相談中のままにするには「相談中のまま保存」を押してください。' : ''
   if (values.callRequested) return `${lead}「保存」を押すと「保留」になります（こちらから電話するため）`
-  return lead + (missing.value.length ? `受付中にするには: ${missing.value.join('・')}` : '「保存」を押すと「受付中」になります')
+  return lead + (missing.value.length
+    ? `受付中にするには、次の欄を入力してください: ${missing.value.join('・')}`
+    : '「保存」を押すと「受付中」になります')
 })
 // 渡し終えた記録と、取りやめた記録は、相談中に戻さない
 const canConsult = computed(() => !cancelled.value && status.value !== 'DONE' && status.value !== 'UNPAID')
@@ -292,7 +294,7 @@ defineExpose({ requestClose })
         class="need"
         data-testid="need"
       >
-        {{ needText }}
+        ※ {{ needText }}
       </p>
       <div class="actions">
         <button
@@ -445,7 +447,8 @@ defineExpose({ requestClose })
 .state { margin-left: 8px; padding: 1px 10px; border: 1px solid var(--sub); border-radius: 6px; font-size: 0.85em; white-space: nowrap; }
 /* 保存のボタンは真ん中。案内の文は上の行、「やめる」は右 */
 .top { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-bottom: 12px; }
-.need { align-self: stretch; margin: 0; font-weight: bold; }
+/* 案内は、欄の見出し（メモなど）と同じ小さい字 */
+.need { align-self: stretch; margin: 0; font-size: 0.85em; color: var(--sub); }
 .bottom { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; }
 .bottom > * { grid-row: 1; }
 .bottom .actions { grid-column: 2; }
