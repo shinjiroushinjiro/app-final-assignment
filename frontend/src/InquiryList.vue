@@ -3,6 +3,7 @@ import { computed, nextTick, ref } from 'vue'
 import type { Inquiry, InquiryStatus, StatusAction } from './api'
 import { dueLabel, inTab, sortForList, STATUS_LABELS, TABS, type Tab } from './order'
 import { formatPickup, formatReceived, METHOD_LABELS, missingFields, todayInJapan, WAY_LABELS } from './text'
+import TodayClock from './TodayClock.vue'
 
 const props = defineProps<{
   items: Inquiry[]
@@ -117,6 +118,7 @@ function statusOf(status: InquiryStatus) {
       >
         {{ tabLabel(key) }}<span v-if="!loading && !error">（{{ countOf(key) }}）</span>
       </button>
+      <TodayClock />
     </div>
     <div class="list">
       <p
