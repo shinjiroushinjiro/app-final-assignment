@@ -56,7 +56,7 @@ function move(event: KeyboardEvent, [down, right]: [number, number]) {
   }
 }
 
-/** 時刻指定。指定中は同じボタンが「やめる」になり、取り消して時間帯の選び方に戻る。 */
+/** 時刻指定。指定中は同じボタンが「選択」になり、指定を取り消して時間帯の選び方に戻る。 */
 function toggleExact() {
   open.value = false
   if (typing.value || exact.value) {
@@ -136,7 +136,7 @@ onUnmounted(() => document.removeEventListener('click', onOutside))
         :title="typing || exact ? '指定した時刻を取り消して、時間帯の選び方に戻る' : '細かい時刻を打つ'"
         @click="toggleExact"
       >
-        {{ typing || exact ? 'やめる' : '時刻指定' }}
+        {{ typing || exact ? '選択' : '時刻指定' }}
       </button>
     </div>
     <div
@@ -187,6 +187,4 @@ onUnmounted(() => document.removeEventListener('click', onOutside))
   .slots button { padding: 6px 4px; font-size: 0.9em; }
 }
 button[aria-pressed="true"] { background: var(--main); border-color: var(--main); color: #fff; }
-/* 指定を「やめる」ボタンは、ほかの「やめる」と同じピンク */
-button[data-cancel] { background: #fbdce8; border-color: #e5a3bd; color: var(--text); }
 </style>

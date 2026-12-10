@@ -216,30 +216,6 @@ function cancel() {
       {{ message }}
     </p>
 
-    <div
-      v-if="askDiscard"
-      class="discard"
-      role="alertdialog"
-      aria-label="書きかけの確認"
-    >
-      <p>書きかけがあります。やめると、打った内容は消えます。</p>
-      <button
-        ref="keepButton"
-        type="button"
-        data-testid="keep"
-        @click="keepEditing"
-      >
-        続ける
-      </button>
-      <button
-        type="button"
-        data-testid="drop"
-        @click="close"
-      >
-        書きかけを消してやめる
-      </button>
-    </div>
-
     <div class="bottom">
       <div class="actions">
         <button
@@ -262,14 +238,41 @@ function cancel() {
         </button>
       </div>
       <!-- 押し間違えないよう、登録のボタンから離して右に置く -->
-      <button
-        type="button"
-        class="cancel"
-        data-testid="cancel"
-        @click="cancel"
-      >
-        やめる
-      </button>
+      <div class="cancel-box">
+        <!-- 確認は、押した「やめる」のすぐ上にカードで出す（目を動かさずに読める） -->
+        <div
+          v-if="askDiscard"
+          class="discard"
+          role="alertdialog"
+          aria-label="書きかけの確認"
+        >
+          <p>書きかけがあります。やめると、打った内容は消えます。</p>
+          <button
+            ref="keepButton"
+            type="button"
+            data-testid="keep"
+            @click="keepEditing"
+          >
+            続ける
+          </button>
+          <button
+            type="button"
+            class="drop"
+            data-testid="drop"
+            @click="close"
+          >
+            書きかけを消してやめる
+          </button>
+        </div>
+        <button
+          type="button"
+          class="cancel"
+          data-testid="cancel"
+          @click="cancel"
+        >
+          やめる
+        </button>
+      </div>
     </div>
   </form>
 </template>
@@ -285,8 +288,9 @@ function cancel() {
 .candidates { position: absolute; z-index: 6; top: calc(100% + 4px); left: 0; right: 0; display: flex; flex-direction: column; gap: 6px; padding: 10px; background: var(--panel); border: 2px solid var(--main); border-radius: 12px; box-shadow: 0 6px 18px rgb(0 0 0 / 18%); }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .bottom { margin-top: 14px; }
-.bottom .cancel { grid-column: 3; justify-self: end; background: #fbdce8; border-color: #e5a3bd; }
+.cancel-box { grid-column: 3; justify-self: end; position: relative; }
+.cancel, .drop { background: #fbdce8; border-color: #e5a3bd; }
 .consult { background: var(--consult); font-weight: bold; }
-.discard { margin-top: 12px; padding: 10px 14px; border: 1px solid var(--button-line); border-radius: 12px; background: var(--soft); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.discard { position: absolute; z-index: 7; right: 0; bottom: calc(100% + 10px); width: 26em; max-width: 80vw; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 14px; background: var(--panel); border: 2px solid var(--main); border-radius: 14px; box-shadow: 0 8px 22px rgb(0 0 0 / 22%); }
 .discard p { flex-basis: 100%; margin: 0; }
 </style>

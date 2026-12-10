@@ -401,30 +401,6 @@ defineExpose({ requestClose })
       {{ reloading ? '読み込み中…' : '最新の内容を読み込む' }}
     </button>
 
-    <div
-      v-if="askDiscard"
-      class="discard"
-      role="alertdialog"
-      aria-label="書きかけの確認"
-    >
-      <p>書きかけがあります。やめると、打った内容は消えます。</p>
-      <button
-        ref="keepButton"
-        type="button"
-        data-testid="keep"
-        @click="keepEditing"
-      >
-        続ける
-      </button>
-      <button
-        type="button"
-        data-testid="drop"
-        @click="close"
-      >
-        書きかけを消してやめる
-      </button>
-    </div>
-
     <div class="bottom">
       <div class="actions">
         <button
@@ -448,14 +424,41 @@ defineExpose({ requestClose })
           {{ consultingNow ? '相談中のまま保存' : '相談中で保存' }}
         </button>
       </div>
-      <button
-        type="button"
-        class="cancel"
-        data-testid="cancel"
-        @click="cancel"
-      >
-        やめる
-      </button>
+      <div class="cancel-box">
+        <!-- 確認は、押した「やめる」のすぐ上にカードで出す（目を動かさずに読める） -->
+        <div
+          v-if="askDiscard"
+          class="discard"
+          role="alertdialog"
+          aria-label="書きかけの確認"
+        >
+          <p>書きかけがあります。やめると、打った内容は消えます。</p>
+          <button
+            ref="keepButton"
+            type="button"
+            data-testid="keep"
+            @click="keepEditing"
+          >
+            続ける
+          </button>
+          <button
+            type="button"
+            class="drop"
+            data-testid="drop"
+            @click="close"
+          >
+            書きかけを消してやめる
+          </button>
+        </div>
+        <button
+          type="button"
+          class="cancel"
+          data-testid="cancel"
+          @click="cancel"
+        >
+          やめる
+        </button>
+      </div>
     </div>
   </form>
 </template>
@@ -481,9 +484,10 @@ defineExpose({ requestClose })
 .received .small { min-height: 0; padding: 0 10px; font-size: 1em; line-height: 1.6; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .bottom { margin-top: 14px; }
-.bottom .cancel { grid-column: 3; justify-self: end; }
+.cancel-box { grid-column: 3; justify-self: end; position: relative; }
+.cancel, .drop { background: #fbdce8; border-color: #e5a3bd; }
 .consult { background: var(--consult); font-weight: bold; }
 .consult.now { border: 3px solid var(--main); }
-.discard { margin-top: 12px; padding: 10px 14px; border: 1px solid var(--button-line); border-radius: 12px; background: var(--soft); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.discard { position: absolute; z-index: 7; right: 0; bottom: calc(100% + 10px); width: 26em; max-width: 80vw; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 14px; background: var(--panel); border: 2px solid var(--main); border-radius: 14px; box-shadow: 0 8px 22px rgb(0 0 0 / 22%); }
 .discard p { flex-basis: 100%; margin: 0; }
 </style>

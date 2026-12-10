@@ -72,7 +72,7 @@ describe('登録の欄: 入力の動き', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('時刻は矢印キーで選べる。指定中はボタンが「やめる」になり、押すと戻る', async () => {
+  it('時刻は矢印キーで選べる。指定中はボタンが「選択」になり、押すと戻る', async () => {
     const { view } = open()
     const q = <T extends HTMLElement>(s: string) => pick<T>(view.element, s)
     const slot = () => q<HTMLButtonElement>('[data-testid="slot"]')
@@ -94,7 +94,7 @@ describe('登録の欄: 入力の動き', () => {
     const exact = () => q<HTMLButtonElement>('[data-testid="exact"]')
     expect(exact().textContent?.trim()).toBe('時刻指定')
     exact().click()
-    await vi.waitFor(() => expect(exact().textContent?.trim()).toBe('やめる'))
+    await vi.waitFor(() => expect(exact().textContent?.trim()).toBe('選択'))
     exact().click()
     await vi.waitFor(() => expect(exact().textContent?.trim()).toBe('時刻指定'))
     expect(slot().textContent).toContain('時刻を選ぶ')
