@@ -221,7 +221,7 @@ function statusOf(status: InquiryStatus) {
               data-testid="row"
               @click="toggle(item.id)"
             >
-              <td>
+              <td data-head="状態">
                 <span :class="['badge', statusOf(item.status).css]">{{ statusOf(item.status).label }}</span>
                 <span
                   v-if="item.cancelled"
@@ -230,7 +230,7 @@ function statusOf(status: InquiryStatus) {
                 >取りやめ</span>
               </td>
               <!-- 名前が空の行は、薄い字で「（名前なし）」と出す（空欄だと、読み込み中か消えたのか迷うため） -->
-              <td>
+              <td data-head="お名前">
                 <button
                   type="button"
                   class="opener"
@@ -249,15 +249,26 @@ function statusOf(status: InquiryStatus) {
                   <span aria-hidden="true">{{ openId === item.id ? ' ▲' : ' ▼' }}</span>
                 </button>
               </td>
-              <td data-testid="phone">
+              <td
+                data-testid="phone"
+                data-head="電話番号"
+              >
                 {{ item.phone }}
               </td>
               <!-- 用件は 10 文字ほどで折り返し、下に伸ばして全部見せる -->
-              <td><span class="request">{{ item.requestDetail || '未記入' }}</span></td>
-              <td data-label="予算">
+              <td data-head="用件">
+                <span class="request">{{ item.requestDetail || '未記入' }}</span>
+              </td>
+              <td
+                data-label="予算"
+                data-head="予算"
+              >
                 {{ item.budget || '未記入' }}
               </td>
-              <td class="pickup">
+              <td
+                class="pickup"
+                data-head="受取日時"
+              >
                 <strong
                   v-if="dueLabel(item, today)"
                   class="due"
@@ -265,16 +276,23 @@ function statusOf(status: InquiryStatus) {
                 >{{ dueLabel(item, today) }}</strong>
                 {{ formatPickup(item.pickupDate, item.pickupTime) }}
               </td>
-              <td data-label="受け取り">
+              <td
+                data-label="受け取り"
+                data-head="受け取り"
+              >
                 {{ WAY_LABELS[item.receiveWay ?? ''] || '未記入' }}
               </td>
-              <td data-label="支払い方法">
+              <td
+                data-label="支払い方法"
+                data-head="支払い方法"
+              >
                 {{ METHOD_LABELS[item.paymentMethod ?? ''] || '未記入' }}
               </td>
               <!-- 支払いの列は、色を付けない（要件定義書 12 章） -->
               <td
                 data-testid="paid"
                 data-label="支払い"
+                data-head="支払い"
               >
                 {{ item.paid ? '済み' : 'まだ' }}
               </td>
@@ -282,6 +300,7 @@ function statusOf(status: InquiryStatus) {
                 v-for="flag in flagsOf(item)"
                 :key="flag.key"
                 :data-label="flag.label"
+                :data-head="flag.label"
                 :data-testid="`has-${flag.key}`"
               >
                 <span :class="{ mark: flag.has && item.status !== 'DONE' }">{{ flag.has ? 'あり' : 'なし' }}</span>
@@ -459,6 +478,13 @@ dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .row td:first-child, td[data-testid="phone"], td[data-label]:not([data-label="予算"]), .pickup { white-space: nowrap; }
 /* お名前は 10 文字までなので、1 行に収まる幅を取る（前からある長い名前は折り返す） */
 @media (min-width: 1201px) { .opener { display: inline-block; min-width: 11.5em; } }
+/* 下の方の行でも、どの欄か分かるように、カーソルのある行には見出しを薄い字で出す。
+   場所は最初から空けておく（出た時に行が動かないように） */
+@media (min-width: 1201px) {
+  .row td { position: relative; padding-top: 24px; padding-bottom: 12px; }
+  .row td::before { content: attr(data-head); position: absolute; top: 4px; left: 6px; font-size: 0.75em; color: var(--sub); white-space: nowrap; visibility: hidden; }
+  .row:hover td::before, .row:focus-within td::before { visibility: visible; }
+}
 /* 横に並びきらない幅では、1 件を折り返して積む。列の見出しは出さない */
 @media (max-width: 1200px) {
   thead { display: none; }
