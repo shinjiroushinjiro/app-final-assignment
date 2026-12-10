@@ -147,6 +147,7 @@ onUnmounted(() => {
         <template #header>
           <button
             type="button"
+            class="logout"
             data-testid="logout"
             @click="onLogout"
           >
@@ -193,6 +194,8 @@ onUnmounted(() => {
 <style scoped>
 .gate { display: grid; justify-items: center; gap: 12px; padding: 32px 12px; }
 .gate h1 { margin: 0; font-size: 1.15em; text-align: center; }
+/* 目立つが、ほかの色の意味（赤は削除・未払い、緑は登録）と重ならない濃い灰色 */
+.logout { background: #4a4a4a; border-color: #4a4a4a; color: #fff; font-weight: bold; }
 /* 後ろの内容は見せない（塗りつぶし） */
 .overlay { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 12px; overflow: auto; background: var(--bg); }
 </style>

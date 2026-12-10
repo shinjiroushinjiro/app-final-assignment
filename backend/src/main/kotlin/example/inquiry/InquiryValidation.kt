@@ -21,7 +21,10 @@ sealed interface ValidationResult {
  * 決まりは要件定義書 9 章のとおり。メッセージは、そのまま画面に出せる短い日本語。
  */
 object InquiryValidation {
-    const val NAME_MAX = 40
+    const val NAME_MAX = 40 // 使う人の名前
+
+    // お客様の名前は、一覧で 1 行に読める長さまで（DB の列は 40 のまま。前からある長い名前は読めて、保存の時に直してもらう）
+    const val CUSTOMER_NAME_MAX = 10
     const val PHONE_MAX = 20
     private const val DIGITS_MIN = 10
     private const val DIGITS_MAX = 11
@@ -44,24 +47,25 @@ object InquiryValidation {
     // 受取日は「2026-12-24」の形だけ（DB の DATE に入る 4 けたの年）
     private val datePattern = Regex("^[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}$")
 
-    fun validate(request: InquiryRequest): ValidationResult {
-        val phone = request.phone?.trim().orEmpty()
-        val name = request.name?.trim().orEmpty()
+    /** 登録の入力を確かめる。欄の決まりは、書き足しと同じ。 */
+    fun validate(request: InquiryRequest): ValidationResult =
+        when (val checked = validateFields(request, receivedAtText = null)) {
+            is ChangeValidationResult.Invalid -> invalid(checked.message)
+            is ChangeValidationResult.Valid -> with(checked.value) {
+                ValidationResult.Valid(
+                    NewInquiry(
+                        customerName, phone, followUp = followUp, memo = memo, requestDetail = requestDetail,
+                        budget = budget, pickupDate = pickupDate, pickupTime = pickupTime, order = order,
+                    ),
+                )
+            }
+        }
 
-        phoneError(phone)?.let { return invalid(it) }
-        textError("お名前", name, NAME_MAX)?.let { return invalid(it) }
-        val callMemo = memoOf(request.callMemo)
-        val memo = memoOf(request.memo)
-        (memoError("電話のメモ", callMemo) ?: memoError("メモ", memo))?.let { return invalid(it) }
+    /** 書き足しの入力を確かめる。 */
+    fun validateChange(request: InquiryUpdateRequest): ChangeValidationResult =
+        validateFields(request, request.receivedAt)
 
-        val followUp = FollowUp(request.consulting == true, request.callRequested == true, callMemo.ifEmpty { null })
-        return ValidationResult.Valid(
-            NewInquiry(name.ifEmpty { null }, phone, followUp = followUp, memo = memo.ifEmpty { null }),
-        )
-    }
-
-    /** 書き足しの入力を確かめる。名前と電話番号の決まりは、登録と同じ。 */
-    fun validateChange(request: InquiryUpdateRequest): ChangeValidationResult {
+    private fun validateFields(request: InquiryFields, receivedAtText: String?): ChangeValidationResult {
         val phone = request.phone?.trim().orEmpty()
         val name = request.name?.trim().orEmpty()
         val detail = request.requestDetail?.trim().orEmpty()
@@ -74,7 +78,7 @@ object InquiryValidation {
         val error = phoneError(phone)
             ?: memoError("電話のメモ", callMemo)
             ?: memoError("メモ", memo)
-            ?: textError("お名前", name, NAME_MAX)
+            ?: textError("お名前", name, CUSTOMER_NAME_MAX)
             ?: textError("用件", detail, DETAIL_MAX)
             ?: textError("予算", budget, BUDGET_MAX)
             ?: textError("受取の時刻", time, TIME_MAX)
@@ -88,7 +92,7 @@ object InquiryValidation {
         }
 
         // 受けた日時は、直す時だけ届く（未来かどうかは、時計を持つ InquiryService で確かめる）
-        val receivedAt = request.receivedAt?.let {
+        val receivedAt = receivedAtText?.let {
             parseDateTime(it) ?: return ChangeValidationResult.Invalid("受けた日時が正しくありません")
         }
 
@@ -118,7 +122,7 @@ object InquiryValidation {
         data class Invalid(val message: String) : OrderResult
     }
 
-    private fun validateOrder(request: InquiryUpdateRequest): OrderResult {
+    private fun validateOrder(request: InquiryFields): OrderResult {
         val way = request.receiveWay?.trim().orEmpty()
         val method = request.paymentMethod?.trim().orEmpty()
         val receiveWay = ReceiveWay.entries.find { it.name == way }
@@ -171,7 +175,10 @@ object InquiryValidation {
         if (phone.isEmpty()) return "電話番号を入力してください"
         if (phone.length > PHONE_MAX) return "電話番号が長すぎます"
         if (!phonePattern.matches(phone)) return "電話番号は、数字とハイフンだけで入力してください"
-        val digits = phone.count { it != '-' }
+        // 国内の番号は 0 で始まる。打ち間違い（9999… など）を保存しない
+        val numbers = phone.replace("-", "")
+        if (numbers.isNotEmpty() && !numbers.startsWith("0")) return "電話番号は、0 で始まる番号を入力してください"
+        val digits = numbers.length
         if (digits < DIGITS_MIN || digits > DIGITS_MAX) return "電話番号の数字は、10〜11 けたで入力してください"
         return null
     }

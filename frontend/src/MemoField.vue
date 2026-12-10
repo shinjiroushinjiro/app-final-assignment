@@ -1,56 +1,44 @@
 <script setup lang="ts">
-// ふだんのメモ。「書く」の時だけ下に記入欄が出る。
-// 「なし」にして保存すると消えるので、先に知らせる（保存の前に「書く」へ戻せば、元に戻る）。
-import { ref, watch } from 'vue'
+// ふだんのメモ。「なし」を押すと、すぐ下に記入欄が出て打てる。「メモをやめる」は欄を閉じるだけで、
+// 打った文は消さない（間違って押しても困らないように）。消したい時は、文を消す。
+import { nextTick, ref, watch } from 'vue'
 
 const memo = defineModel<string>({ required: true })
 
 const open = ref(memo.value !== '')
-const erased = ref('') // 「なし」を選んで外した文
+const area = ref<HTMLTextAreaElement | null>(null)
 
-// 読み直しなどで中身が入ったら、開く（打っている途中で空にしても、閉じない）
-watch(memo, (value) => {
-  if (value !== '') open.value = true
+// 読み直しなどで中身が入ったら、開く
+watch(memo, (value, before) => {
+  if (value !== '' && before === '') open.value = true
 })
 
-function choose(event: Event) {
-  if ((event.target as HTMLSelectElement).value === 'write') {
-    open.value = true
-    if (erased.value) memo.value = erased.value
-    erased.value = ''
-  } else {
-    open.value = false
-    erased.value = memo.value
-    memo.value = ''
-  }
+function toggle() {
+  open.value = !open.value
+  if (open.value) void nextTick(() => area.value?.focus())
 }
 </script>
 
 <template>
-  <label>
+  <div>
     <span class="label">メモ</span>
-    <select
-      :value="open ? 'write' : 'none'"
-      name="memoSwitch"
-      @change="choose"
+    <button
+      type="button"
+      data-testid="write-memo"
+      :data-enter="open ? undefined : 'stop'"
+      :aria-expanded="open"
+      @click="toggle"
     >
-      <option value="none">なし</option>
-      <option value="write">書く</option>
-    </select>
-  </label>
-  <p
-    v-if="!open && erased"
-    class="warn"
-    data-testid="memo-dropped"
-  >
-    保存すると、書いたメモは消えます
-  </p>
+      {{ open ? 'メモをやめる' : memo ? 'メモを開く（中身は残っています）' : 'なし（押すと書けます）' }}
+    </button>
+  </div>
   <label
     v-if="open"
     class="memo"
   >
     <span class="label">メモの内容（返事の方法、連絡の約束など）</span>
     <textarea
+      ref="area"
       v-model="memo"
       name="memo"
       rows="2"
@@ -61,7 +49,6 @@ function choose(event: Event) {
 
 <style scoped>
 .label { display: block; margin-bottom: 4px; font-size: 0.85em; color: var(--sub); }
-.warn { grid-column: 1 / -1; margin: 0; font-size: 0.85em; font-weight: bold; color: var(--unpaid-text); }
 .memo { grid-column: 1 / -1; }
 textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: #fefffd; font: inherit; color: inherit; resize: vertical; }
 </style>

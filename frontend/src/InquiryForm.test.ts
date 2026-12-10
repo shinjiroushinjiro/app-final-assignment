@@ -52,16 +52,52 @@ describe('登録の欄: 入力の動き', () => {
     phone.focus()
     type(phone, '09000000000')
     expect(press(phone, 'Enter')).toBe(true)
-    const last = document.querySelector<HTMLSelectElement>('select[name="memoSwitch"]')!
-    expect(document.activeElement?.getAttribute('name')).toBe('consulting')
-    press(document.activeElement as HTMLElement, 'Enter')
-    expect(document.activeElement?.getAttribute('name')).toBe('callRequested')
-    press(document.activeElement as HTMLElement, 'Enter')
-    expect(document.activeElement).toBe(last)
-    expect(press(last, 'Enter')).toBe(true)
-    expect(document.activeElement).toBe(last)
+    expect(document.activeElement?.getAttribute('name')).toBe('requestDetail')
+    // 受取日の次は受取の時刻。時刻のボタンの Enter は、開かずに次の欄へ
+    const date = document.querySelector<HTMLInputElement>('input[name="pickupDate"]')!
+    date.focus()
+    press(date, 'Enter')
+    const time = document.activeElement as HTMLElement
+    expect(time.getAttribute('data-testid')).toBe('slot')
+    expect(press(time, 'Enter')).toBe(true)
+    expect(document.activeElement?.getAttribute('name')).toBe('receiveWay')
+    // こちらから電話の次はメモのボタン。そこの Enter は止めない（押して、欄を開く）
+    const call = document.querySelector<HTMLSelectElement>('select[name="callRequested"]')!
+    call.focus()
+    press(call, 'Enter')
+    const memo = document.activeElement as HTMLElement
+    expect(memo.getAttribute('data-testid')).toBe('write-memo')
+    expect(press(memo, 'Enter')).toBe(false)
     await settle()
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('時刻は矢印キーで選べる。指定中はボタンが「選択」になり、押すと戻る', async () => {
+    const { view } = open()
+    const q = <T extends HTMLElement>(s: string) => pick<T>(view.element, s)
+    const slot = () => q<HTMLButtonElement>('[data-testid="slot"]')
+    slot().focus()
+    press(slot(), 'ArrowDown')
+    await vi.waitFor(() => expect(document.activeElement?.getAttribute('data-slot')).toBe('午前中'))
+    const move = (key: string, expected: string) => {
+      press(document.activeElement as HTMLElement, key)
+      expect(document.activeElement?.getAttribute('data-slot')).toBe(expected)
+    }
+    move('ArrowDown', '9〜10時')
+    move('ArrowRight', '13〜14時')
+    move('ArrowRight', '14〜15時')
+    move('ArrowUp', '午後中')
+    move('ArrowLeft', '午前中')
+    move('ArrowRight', '午後中')
+    ;(document.activeElement as HTMLButtonElement).click()
+    await vi.waitFor(() => expect(slot().textContent).toContain('午後中'))
+    const exact = () => q<HTMLButtonElement>('[data-testid="exact"]')
+    expect(exact().textContent?.trim()).toBe('時刻指定')
+    exact().click()
+    await vi.waitFor(() => expect(exact().textContent?.trim()).toBe('選択'))
+    exact().click()
+    await vi.waitFor(() => expect(exact().textContent?.trim()).toBe('時刻指定'))
+    expect(slot().textContent).toContain('時刻を選ぶ')
   })
 
   it('漢字の変換を確定する Enter では、動かない', () => {
@@ -82,9 +118,44 @@ describe('登録の欄: 入力の動き', () => {
     await vi.waitFor(() => expect(phone.value).toBe('090-1234-5678'))
   })
 
-  it('欄の長さの上限を付けている（名前 40・電話番号 20）', () => {
+  it('携帯などの番号は、打つそばからハイフンが入る。12 けた目は入らない', () => {
+    const { phone } = open()
+    let typed = ''
+    for (const digit of '090123456789') {
+      typed = phone.value + digit
+      type(phone, typed)
+    }
+    expect(phone.value).toBe('090-1234-5678')
+    expect(phone.placeholder).toBe('090-0000-0000')
+  })
+
+  it('どの番号にもハイフンが入る（10 けたは 3-3-4）。長い番号の貼り付けは削らない', () => {
+    const { phone } = open()
+    type(phone, '0422123456')
+    expect(phone.value).toBe('042-212-3456')
+    type(phone, '')
+    type(phone, '99999999999')
+    expect(phone.value).toBe('999-9999-9999')
+    type(phone, '')
+    type(phone, '0312345678')
+    expect(phone.value).toBe('03-1234-5678')
+    type(phone, '')
+    type(phone, '09012345678999')
+    expect(phone.value).toBe('09012345678999')
+  })
+
+  it('0 で始まらない番号は、打っている時に知らせる', async () => {
+    const { view, phone } = open()
+    type(phone, '999')
+    await vi.waitFor(() => expect(view.element.querySelector('[data-testid="phone-start"]')).not.toBeNull())
+    type(phone, '')
+    type(phone, '090')
+    await vi.waitFor(() => expect(view.element.querySelector('[data-testid="phone-start"]')).toBeNull())
+  })
+
+  it('欄の長さの上限を付けている（名前 10・電話番号 20）', () => {
     const { name, phone } = open()
-    expect(name.maxLength).toBe(40)
+    expect(name.maxLength).toBe(10)
     expect(phone.maxLength).toBe(20)
   })
 })
@@ -100,6 +171,38 @@ describe('登録の欄: 保存', () => {
     await vi.waitFor(() => expect(onSaved).toHaveBeenCalledWith(saved))
     const body = JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string)
     expect(body).toEqual({ name: '花子', phone: '0900000000000' })
+  })
+
+  it('上と下の「相談中で登録」は、相談として送る', async () => {
+    for (const id of ['submit-consult', 'submit-consult-top']) {
+      const fetchMock = vi.fn().mockResolvedValue(json(saved, 201))
+      vi.stubGlobal('fetch', fetchMock)
+      const { view, phone, onSaved } = open()
+      type(phone, '09000000000')
+      pick<HTMLButtonElement>(view.element, `[data-testid="${id}"]`).click()
+      await vi.waitFor(() => expect(onSaved).toHaveBeenCalled())
+      expect(JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string).consulting).toBe(true)
+      view.unmount()
+      document.body.innerHTML = ''
+    }
+  })
+
+  it('全部の欄を打って、そのまま送れる。返事を待つ間は、欄も 4 つの登録ボタンも押せない', async () => {
+    const fetchMock = vi.fn(() => new Promise<Response>(() => {}))
+    vi.stubGlobal('fetch', fetchMock)
+    const { view, phone, submit } = open()
+    type(phone, '09000000000')
+    type(pick<HTMLInputElement>(view.element, '[name="requestDetail"]'), '花束')
+    type(pick<HTMLInputElement>(view.element, 'input[name="budget"]'), '3000')
+    type(pick<HTMLInputElement>(view.element, 'input[name="pickupDate"]'), '2027-01-05')
+    submit().click()
+    await vi.waitFor(() => expect(submit().disabled).toBe(true))
+    expect(pick<HTMLFieldSetElement>(view.element, 'fieldset').disabled).toBe(true)
+    for (const id of ['submit-top', 'submit-consult-top', 'submit-consult']) {
+      expect(pick<HTMLButtonElement>(view.element, `[data-testid="${id}"]`).disabled).toBe(true)
+    }
+    const body = JSON.parse((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body as string)
+    expect(body).toEqual({ name: '', phone: '090-0000-0000', requestDetail: '花束', budget: '3000', pickupDate: '2027-01-05' })
   })
 
   it('返事を待つ間は「保存中…」で押せない。連打しても 1 回だけ送る', async () => {

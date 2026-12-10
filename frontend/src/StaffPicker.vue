@@ -129,7 +129,7 @@ function onKey(event: KeyboardEvent) {
     <button
       ref="manageButton"
       type="button"
-      class="pc-only"
+      class="manage pc-only"
       data-testid="manage-staff"
       :aria-expanded="open"
       @click="toggle"
@@ -243,10 +243,12 @@ function onKey(event: KeyboardEvent) {
 </template>
 
 <style scoped>
-.picker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* 中の部品を帯に直接並べて、「名前の管理」だけを右（ログアウトの隣）に寄せる */
+.picker { display: contents; }
+.manage { order: 1; margin-left: auto; }
 label { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 select { width: auto; max-width: 14em; }
-.panel { position: absolute; top: calc(100% + 6px); left: 12px; z-index: 50; width: min(420px, calc(100% - 24px)); padding: 14px; background: var(--panel); border: 1px solid var(--button-line); border-radius: 14px; box-shadow: 0 6px 20px rgb(0 0 0 / 12%); }
+.panel { position: absolute; top: calc(100% + 6px); right: 12px; z-index: 50; width: min(420px, calc(100% - 24px)); padding: 14px; background: var(--panel); border: 1px solid var(--button-line); border-radius: 14px; box-shadow: 0 6px 20px rgb(0 0 0 / 12%); }
 ul { margin: 0 0 12px; padding: 0; list-style: none; }
 li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 li form, .add { display: flex; gap: 8px; width: 100%; }

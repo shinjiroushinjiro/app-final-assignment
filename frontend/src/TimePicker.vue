@@ -25,12 +25,44 @@ function choose(slot: string) {
   void nextTick(() => slotButton.value?.focus())
 }
 
-/** 時刻指定。もう一度押すと取り消し。 */
+// 一覧の並び（画面の見え方と同じ）。矢印キーは、この表の上を動く
+const GRID = [[0, 4, 4], [1, 5, 6], [2, 7, 8], [3, 9, 10]]
+const ARROWS: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }
+
+const slotButtons = () => [...(root.value?.querySelectorAll<HTMLButtonElement>('[data-slot]') ?? [])]
+
+/** 矢印キー: 閉じていれば一覧を開いて今の時刻へ。開いていれば、上下左右の時刻へ。 */
+function move(event: KeyboardEvent, [down, right]: [number, number]) {
+  const from = slotButtons().indexOf(event.target as HTMLButtonElement)
+  if (from < 0 && event.target !== slotButton.value) return
+  event.preventDefault()
+  if (from < 0) {
+    open.value = true
+    void nextTick(() => (slotButtons().find((b) => b.dataset.slot === model.value) ?? slotButtons()[0])?.focus())
+    return
+  }
+  let row = GRID.findIndex((line) => line.includes(from))
+  let column = GRID[row]!.indexOf(from)
+  // 幅の広い「午後中」は、同じボタンを飛び越えて、次の時刻まで進む
+  for (;;) {
+    row += down
+    column += right
+    const next = GRID[row]?.[column]
+    if (next === undefined) return
+    if (next !== from) {
+      slotButtons()[next]?.focus()
+      return
+    }
+  }
+}
+
+/** 時刻指定。指定中は同じボタンが「選択」になり、指定を取り消して時間帯の選び方に戻る。 */
 function toggleExact() {
   open.value = false
   if (typing.value || exact.value) {
     typing.value = false
     model.value = ''
+    void nextTick(() => slotButton.value?.focus())
     return
   }
   model.value = ''
@@ -44,7 +76,9 @@ function onTime(event: Event) {
 
 /** Enter で決定して表示に戻す。Esc は、開いているものだけを閉じる（入力欄ごと閉じない）。 */
 function onKey(event: KeyboardEvent) {
-  if (event.key === 'Enter' && event.target === timeInput.value) {
+  const arrow = ARROWS[event.key]
+  if (arrow) move(event, arrow)
+  else if (event.key === 'Enter' && event.target === timeInput.value) {
     event.preventDefault()
     event.stopPropagation()
     if (!timeInput.value?.value) return // 打ちかけは、そのまま続ける
@@ -88,6 +122,7 @@ onUnmounted(() => document.removeEventListener('click', onOutside))
         ref="slotButton"
         type="button"
         data-testid="slot"
+        data-enter="next"
         :aria-expanded="open"
         @click="open = !open"
       >
@@ -97,10 +132,11 @@ onUnmounted(() => document.removeEventListener('click', onOutside))
         type="button"
         data-testid="exact"
         :aria-pressed="typing || exact"
-        title="細かく指定（もう一度押すと取り消し）"
+        :data-cancel="typing || exact || undefined"
+        :title="typing || exact ? '指定した時刻を取り消して、時間帯の選び方に戻る' : '細かい時刻を打つ'"
         @click="toggleExact"
       >
-        時刻指定
+        {{ typing || exact ? '選択' : '時刻指定' }}
       </button>
     </div>
     <div

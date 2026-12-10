@@ -25,6 +25,8 @@ button { min-height: 42px; padding: 6px 18px; border: 1px solid var(--button-lin
 button.primary { background: var(--main); border-color: var(--main); color: #fff; }
 button:disabled { opacity: 0.6; cursor: not-allowed; }
 input { width: 100%; min-height: 42px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 12px; background: #fefffd; }
+/* 長くなると下に伸びる 1 行の欄（用件・メッセージカード）。改行は入れられない */
+textarea.grow { display: block; width: 100%; min-height: 42px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 12px; background: #fefffd; font: inherit; color: inherit; line-height: 1.5; resize: none; overflow-wrap: anywhere; field-sizing: content; }
 :focus-visible { outline: 3px solid var(--main); outline-offset: 2px; }
 .note { color: var(--sub); font-size: 0.85em; }
 .error { color: var(--unpaid-text); font-weight: bold; }

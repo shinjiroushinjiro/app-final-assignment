@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   ApiError, changeStatus, deleteInquiry,fetchInquiries, GoneError, MESSAGE_FAILED, MESSAGE_UNCERTAIN, StaleError, UncertainError,
   type Inquiry, type Staff, type StatusAction,
@@ -34,6 +34,8 @@ function closeForm() {
   void nextTick(() => openButton.value?.focus())
 }
 
+const entryForm = ref<InstanceType<typeof InquiryForm> | null>(null)
+
 const editing = ref<Inquiry | null>(null)
 const editForm = ref<InstanceType<typeof InquiryEditForm> | null>(null)
 const list = ref<InstanceType<typeof InquiryList> | null>(null)
@@ -61,6 +63,12 @@ function startEdit(inquiry: Inquiry) {
   if (editForm.value) editForm.value.requestClose(show)
   else show()
 }
+
+// 編集の欄は、一覧の上に重ねて出す（画面を動かさないので、元の行の場所を見失わない）。
+// 重ねている間は、後ろを触れないようにし（inert）、後ろがスクロールしないようにする
+const overlay = computed(() => editing.value !== null && !formOpen.value)
+watch(overlay, (shown) => { document.documentElement.style.overflow = shown ? 'hidden' : '' })
+onUnmounted(() => { document.documentElement.style.overflow = '' })
 
 // この画面で保存・削除した回数。読み直しの返事が、それより古ければ使わない
 let changes = 0
@@ -232,21 +240,104 @@ async function onAbandon(pending: Promise<unknown>, close: () => void = closeFor
 
 <template>
   <div class="wrap">
-    <div class="brand">
+    <div
+      class="brand"
+      :inert="overlay || undefined"
+    >
+      <!-- 千両（せんりょう）。縁のぎざぎざした葉の上に、赤い実がまとまって付く。このアプリのために描いた絵 -->
       <svg
-        viewBox="0 0 32 32"
+        viewBox="0 0 64 64"
         aria-hidden="true"
       >
+        <defs>
+          <g id="senryo-leaf">
+            <path
+              d="M0 0C4-5 8-7.5 13-7.6l1.4-.8 1.2 1.1 2.4-.2 1 1.2 2.4.3.9 1.3C25.5-3 28.500-1 31 0c-2.500 1-5.500 3-8.700 4.700l-.9 1.3-2.4.3-1 1.2-2.4-.2-1.2 1.1-1.4-.8C8 7.5 4 5 0 0z"
+              fill="#2f8a4c"
+            />
+            <path
+              d="M2 0h22"
+              stroke="#a9d3a0"
+              stroke-width="1"
+              stroke-linecap="round"
+            />
+          </g>
+        </defs>
         <path
-          d="M16 17v13M16 26c-5 0-8-3-9-6 5 0 8 2 9 6z"
-          fill="#9dbf8f"
-          stroke="#7fa573"
+          d="M32 38v22"
+          stroke="#6b7f45"
+          stroke-width="3"
+          stroke-linecap="round"
+        />
+        <use
+          href="#senryo-leaf"
+          transform="translate(32 39) rotate(-18)"
+        />
+        <use
+          href="#senryo-leaf"
+          transform="translate(32 39) rotate(198)"
+        />
+        <use
+          href="#senryo-leaf"
+          transform="translate(32 41) rotate(34)"
+        />
+        <use
+          href="#senryo-leaf"
+          transform="translate(32 41) rotate(146)"
+        />
+        <path
+          d="M32 39L22 24M32 39l-3-23M32 39l8-22M32 39l12-12"
+          stroke="#6b7f45"
           stroke-width="1.5"
         />
-        <path
-          d="M9 5l4 4 3-6 3 6 4-4v6a7 7 0 0 1-14 0z"
-          fill="#f2b8c0"
-        />
+        <g fill="#d8342c">
+          <circle
+            cx="22"
+            cy="24"
+            r="5.5"
+          />
+          <circle
+            cx="29"
+            cy="15"
+            r="5.5"
+          />
+          <circle
+            cx="40"
+            cy="16"
+            r="5.5"
+          />
+          <circle
+            cx="44"
+            cy="26"
+            r="5.5"
+          />
+          <circle
+            cx="33"
+            cy="25"
+            r="6"
+          />
+        </g>
+        <g fill="#fff"><circle
+          cx="20"
+          cy="22"
+          r="1.3"
+        /><circle
+          cx="27"
+          cy="13"
+          r="1.3"
+        /><circle
+          cx="38"
+          cy="14"
+          r="1.3"
+        /><circle
+          cx="42"
+          cy="24"
+          r="1.3"
+        /><circle
+          cx="31"
+          cy="23"
+          r="1.4"
+        /></g>
       </svg>
       <h1>架空フラワー こもれび<span class="note">（架空の店）</span></h1>
       <slot name="staff" />
@@ -258,7 +349,10 @@ async function onAbandon(pending: Promise<unknown>, close: () => void = closeFor
     <slot name="banner" />
 
     <main>
-      <div class="actions">
+      <div
+        :class="['actions', { stuck: !formOpen }]"
+        :inert="overlay || undefined"
+      >
         <span
           v-if="updatedAt"
           class="note updated"
@@ -291,6 +385,7 @@ async function onAbandon(pending: Promise<unknown>, close: () => void = closeFor
 
       <InquiryForm
         v-if="formOpen"
+        ref="entryForm"
         :receiver="receiver"
         :history="items"
         @saved="onSaved"
@@ -299,20 +394,36 @@ async function onAbandon(pending: Promise<unknown>, close: () => void = closeFor
         @abandon="onAbandon"
       />
 
-      <InquiryEditForm
+      <div
         v-if="editing && !formOpen"
-        ref="editForm"
-        :key="editing.id"
-        :item="editing"
-        @saved="onEdited"
-        @refreshed="replace"
-        @closed="closeEdit"
-        @abandon="(pending: Promise<unknown>) => onAbandon(pending, closeEdit)"
-      />
+        class="overlay"
+      >
+        <!-- 電話が来たらすぐ押せるように、カードの外の上（「＋ 登録」と同じ場所と大きさ）に置く -->
+        <button
+          type="button"
+          class="call pc-only"
+          data-testid="register-from-edit"
+          @click="openForm"
+        >
+          ＋ 登録（電話が来た）
+        </button>
+        <div class="sheet">
+          <InquiryEditForm
+            ref="editForm"
+            :key="editing.id"
+            :item="editing"
+            @saved="onEdited"
+            @refreshed="replace"
+            @closed="closeEdit"
+            @abandon="(pending: Promise<unknown>) => onAbandon(pending, closeEdit)"
+          />
+        </div>
+      </div>
 
       <InquiryList
         ref="list"
         v-model:tab="tab"
+        :inert="overlay || undefined"
         :items="items"
         :loading="loading"
         :error="listError"
@@ -320,6 +431,7 @@ async function onAbandon(pending: Promise<unknown>, close: () => void = closeFor
         :editing-id="formOpen ? null : editing?.id"
         :busy-id="busyId"
         @edit="startEdit"
+        @back-to-form="entryForm?.resume()"
         @status="onStatus"
         @remove="onRemove"
       />
@@ -328,12 +440,29 @@ async function onAbandon(pending: Promise<unknown>, close: () => void = closeFor
 </template>
 
 <style scoped>
-.wrap { max-width: 1100px; margin: 0 auto; padding: 12px; }
+/* 一覧は横に広く使う。登録と編集の欄は、目を大きく動かさないよう今の幅のまま */
+.wrap { max-width: 1400px; margin: 0 auto; padding: 12px; }
 .brand { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; background: var(--head); border: 1px solid var(--line); border-radius: 18px; padding: 10px 18px; margin-bottom: 12px; }
-.brand svg { width: 34px; height: 34px; flex: none; }
+.brand svg { width: 46px; height: 46px; margin: -4px 0; flex: none; opacity: 0.6; } /* 絵は淡くして、店名やボタンより目立たせない */
 .brand h1 { margin: 0; font-size: 1.15em; }
-.end { margin-left: auto; flex: none; }
-.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 10px; min-height: 42px; }
-.updated { margin-right: auto; }
+/* 右端は「名前の管理」（StaffPicker.vue）とログアウト。幅が狭くて前者が無い時は、これが右に寄る */
+.end { order: 2; flex: none; }
+@media (max-width: 700px) { .end { margin-left: auto; } }
+/* 「＋ 登録」は、電話が鳴ってすぐ押せるように、真ん中に大きく置く */
+.actions { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; min-height: 64px; }
+.actions > * { grid-row: 1; }
+/* 下にスクロールしていても、すぐ押せるように、上に残す（登録の欄を開いている間は、ボタンが無いので残さない） */
+.actions.stuck { position: sticky; top: 0; z-index: 8; background: var(--bg); padding: 4px 0; }
+/* 重ねている間は、後ろの「＋ 登録」を隠す（ボタンが 2 つあるように見えないように） */
+.actions[inert] .primary { visibility: hidden; }
+/* 編集の欄を重ねる幕。欄が画面より長い時は、カードの所だけがスクロールする（上のボタンは動かない） */
+/* ボタンとカードは、まとめて上下の真ん中（上と下のすき間が同じ） */
+.overlay { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; justify-content: center; gap: 10px; padding: 12px; background: rgb(0 0 0 / 45%); }
+.sheet { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.call { flex: none; align-self: center; min-width: 280px; min-height: 64px; border: 5px solid var(--main); background: var(--panel); font-size: 1.35em; font-weight: bold; }
+@media (max-width: 700px) { .actions.stuck { position: static; } }
+.updated { grid-column: 1; }
+.actions .primary { grid-column: 2; min-width: 280px; min-height: 64px; font-size: 1.35em; font-weight: bold; }
+.actions .narrow-only { grid-column: 3; justify-self: end; }
 .notice { margin: 10px 0; padding: 10px 14px; border: 1px solid var(--button-line); border-radius: 12px; background: var(--hold); font-weight: bold; }
 </style>

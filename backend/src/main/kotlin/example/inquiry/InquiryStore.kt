@@ -36,12 +36,28 @@ interface InquiryStore {
 class JdbcInquiryStore(private val jdbc: JdbcClient) : InquiryStore {
     override fun add(new: NewInquiry, receivedAt: LocalDateTime): Inquiry {
         val keys = GeneratedKeyHolder()
-        val status = new.followUp.status() ?: InquiryStatus.ON_HOLD
+        val status = new.status()
         jdbc.sql(
             "INSERT INTO inquiries (customer_name, phone, status, received_at, received_by, " +
-                "consulting, call_requested, call_memo, memo) " +
-                "VALUES (:name, :phone, :status, :receivedAt, :receivedBy, :consulting, :call, :callMemo, :memo)",
+                "consulting, call_requested, call_memo, memo, request_detail, budget, pickup_date, pickup_time, " +
+                "receive_way, postal_code, prefecture, city, building, payment_method, paid, card_message, no_card) " +
+                "VALUES (:name, :phone, :status, :receivedAt, :receivedBy, :consulting, :call, :callMemo, :memo, " +
+                ":detail, :budget, :date, :time, :way, :postal, :prefecture, :city, :building, :method, :paid, " +
+                ":card, :noCard)",
         )
+            .param("detail", new.requestDetail)
+            .param("budget", new.budget)
+            .param("date", new.pickupDate)
+            .param("time", new.pickupTime)
+            .param("way", new.order.receiveWay?.name)
+            .param("postal", new.order.postalCode)
+            .param("prefecture", new.order.prefecture)
+            .param("city", new.order.city)
+            .param("building", new.order.building)
+            .param("method", new.order.paymentMethod?.name)
+            .param("paid", new.order.paid)
+            .param("card", new.order.cardMessage)
+            .param("noCard", new.order.noCard)
             .param("receivedBy", new.receivedBy)
             .param("name", new.customerName)
             .param("phone", new.phone)
@@ -55,6 +71,8 @@ class JdbcInquiryStore(private val jdbc: JdbcClient) : InquiryStore {
         val id = requireNotNull(keys.key) { "保存した番号を受け取れませんでした" }.toLong()
         return Inquiry(
             id, new.customerName, new.phone, status, receivedAt,
+            requestDetail = new.requestDetail, budget = new.budget, pickupDate = new.pickupDate,
+            pickupTime = new.pickupTime, order = new.order,
             receivedBy = new.receivedBy, followUp = new.followUp, memo = new.memo,
         )
     }

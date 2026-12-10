@@ -54,7 +54,8 @@ async function openList(item = record(), ...replies: (Response | Error | Promise
   await vi.waitFor(() => get('[data-testid="row"]'))
   get('[data-testid="row"]').click()
   await vi.waitFor(() => get('[data-testid="edit"]'))
-  const input = (name: string) => get<HTMLInputElement>(`input[name="${name}"]`)
+  // 用件とカードの欄は、下に伸びる textarea
+  const input = (name: string) => get<HTMLInputElement>(`input[name="${name}"], textarea[name="${name}"]`)
   const click = (testid: string) => get(`[data-testid="${testid}"]`).click()
   const text = (testid: string) => get(`[data-testid="${testid}"]`).textContent ?? ''
   const sent = (call: number) => JSON.parse(fetchMock.mock.calls[call][1].body as string)
@@ -75,6 +76,25 @@ async function openEdit(item = record(), ...replies: (Response | Error | Promise
 }
 
 describe('画面: 書き足し', () => {
+  it('何も打たずに「相談中で保存」して失敗しても、書きかけにはしない。理由は上にも出る', async () => {
+    const v = await openEdit(record(), new Error('切れた'))
+    v.click('submit-consult')
+    await v.shown('form-error-top')
+    expect(v.sent(1)).toMatchObject({ consulting: true })
+    v.click('cancel')
+    await v.closed()
+  })
+
+  it('時刻指定から選び方に戻っても、足りない欄の印は残る', async () => {
+    const v = await openEdit()
+    const marked = () => v.get('[data-testid="slot"]').classList.contains('lack')
+    await vi.waitFor(() => expect(marked()).toBe(true))
+    v.click('exact')
+    await nextTick()
+    v.click('exact')
+    await vi.waitFor(() => expect(marked()).toBe(true))
+  })
+
   it('開くと、足りない項目を示し、最初の空の欄にカーソルがある', async () => {
     const v = await openEdit()
     expect(v.text('need')).toContain('用件・予算・受取日・受取の時刻')
@@ -170,39 +190,97 @@ describe('画面: 書き足し', () => {
       select(name).selectedIndex = index
       select(name).dispatchEvent(new Event('change', { bubbles: true }))
     }
-    pickAt('consulting', 1)
-    await vi.waitFor(() => expect(v.text('need')).toContain('「相談中」になります'))
     pickAt('callRequested', 1)
     await vi.waitFor(() => expect(v.text('need')).toContain('「保留」になります'))
     type(v.get<HTMLInputElement>('textarea[name="callMemo"]'), '在庫を確かめる')
     pickAt('callRequested', 0)
     await vi.waitFor(() => expect(memo()).toBeNull())
-    v.click('submit')
+    v.click('submit-consult')
     await v.closed()
     expect(v.sent(1)).toMatchObject({ consulting: true, callRequested: false, callMemo: '在庫を確かめる' })
   })
 
-  it('電話する記録は、行の下にメモの 1 行目が出て、開くと全部読める', async () => {
+  it('相談中の記録は「相談中のまま保存」が目立つ。「保存」を押すと、相談中をやめて送る', async () => {
+    const consulting = { ...full, status: 'CONSULTING' as const, consulting: true }
+    const v = await openEdit(record(consulting), json(record({ ...full, version: 2 })))
+    expect(v.text('need')).toContain('相談中のまま保存')
+    expect(v.text('submit-consult')).toContain('相談中のまま保存')
+    expect(v.get('[data-testid="submit"]').classList.contains('primary')).toBe(false)
+    v.click('submit')
+    await v.closed()
+    expect(v.sent(1)).toMatchObject({ consulting: false })
+  })
+
+  it('完了した記録には「相談中で保存」を出さない', async () => {
+    const v = await openEdit(record({ ...full, status: 'DONE', paid: true }))
+    expect(v.has('[data-testid="submit-consult"]')).toBe(false)
+    expect(v.has('[data-testid="submit-consult-top"]')).toBe(false)
+  })
+
+  it('編集は重ねて出し、後ろは触れない。見出しに「編集中」と相手が出る', async () => {
+    const v = await openEdit(record({}))
+    expect(v.element.querySelector('.overlay h2')?.textContent).toContain('編集中: 花子')
+    expect(v.element.querySelector('.brand')?.hasAttribute('inert')).toBe(true)
+    expect(v.has('[data-testid="register-from-edit"]')).toBe(true)
+    v.click('cancel')
+    await vi.waitFor(() => expect(v.has('.overlay')).toBe(false))
+    expect(v.element.querySelector('.brand')?.hasAttribute('inert')).toBe(false)
+  })
+
+  it('足りない欄にだけ印を付け、入れると外れる', async () => {
+    const v = await openEdit(record({}))
+    const lack = (selector: string) => v.element.querySelector(selector)!.classList.contains('lack')
+    expect(lack('input[name="budget"]')).toBe(true)
+    expect(lack('[data-testid="slot"]')).toBe(true)
+    expect(lack('[data-testid="exact"]')).toBe(true)
+    expect(lack('input[name="name"]')).toBe(false)
+    const budget = v.input('budget')
+    budget.value = '3000円'
+    budget.dispatchEvent(new Event('input'))
+    await vi.waitFor(() => expect(lack('input[name="budget"]')).toBe(false))
+  })
+
+  it('開くボタンの言葉は「編集」だけ', async () => {
+    const v = await openList(record({}))
+    expect(v.text('edit').trim()).toBe('編集')
+  })
+
+  it('行には電話・カード・メモの「あり・なし」を出し、中身は開くと読める。「あり」には線を引く', async () => {
     const v = await openList(record({ callRequested: true, callMemo: '在庫を確かめる\n折り返す' }))
-    expect(v.text('call-line')).toContain('こちらから電話')
-    expect(v.text('call-line')).toContain('在庫を確かめる')
-    expect(v.text('call-line')).not.toContain('折り返す')
+    expect(v.text('has-call')).toBe('あり')
+    expect(v.element.querySelector('[data-testid="has-call"] .mark')).not.toBeNull()
+    expect(v.text('has-card')).toBe('なし')
+    expect(v.text('has-memo')).toBe('なし')
+    expect(v.element.querySelector('[data-testid="has-memo"] .mark')).toBeNull()
+    expect(v.text('row')).not.toContain('在庫を確かめる')
     expect(v.text('detail')).toContain('折り返す')
     expect(v.has('[data-testid="need-row"]')).toBe(false)
   })
 
-  it('「書く」でメモの欄が出る。「なし」にすると消えると知らせ、「書く」に戻せば元に戻る。受けた日時は直した時だけ送る', async () => {
+  it('「なし」を押すと、メモの欄が出てすぐ打てる', async () => {
+    const v = await openEdit(record(full))
+    expect(v.has('textarea[name="memo"]')).toBe(false)
+    v.click('write-memo')
+    await vi.waitFor(() => expect(document.activeElement?.getAttribute('name')).toBe('memo'))
+  })
+
+  it('「メモをやめる」は欄を閉じるだけで、打った文は残して送る', async () => {
+    const v = await openEdit(record({ ...full, memo: '青い花は避ける' }), json(record({ ...full, version: 2 })))
+    v.click('write-memo')
+    await vi.waitFor(() => expect(v.has('textarea[name="memo"]')).toBe(false))
+    expect(v.text('write-memo')).toContain('中身は残っています')
+    v.click('write-memo')
+    await vi.waitFor(() => expect(v.element.querySelector<HTMLTextAreaElement>('textarea[name="memo"]')?.value).toBe('青い花は避ける'))
+    v.click('write-memo')
+    v.click('submit')
+    await v.closed()
+    expect(v.sent(1)).toMatchObject({ memo: '青い花は避ける' })
+  })
+
+  it('メモがあれば欄が出ている。受けた日時は直した時だけ送る', async () => {
     const v = await openEdit(record({ ...full, memo: '青い花は避ける\n夕方に連絡' }), json(record({ ...full, version: 2 })))
-    const toggle = () => v.get<HTMLSelectElement>('select[name="memoSwitch"]')
-    const area = () => v.element.querySelector<HTMLTextAreaElement>('textarea[name="memo"]')
-    expect(toggle().value).toBe('write')
-    expect(v.text('memo-line')).toContain('青い花は避ける')
-    expect(v.text('memo-line')).not.toContain('夕方に連絡')
-    choose(toggle(), 'none')
-    await v.shown('memo-dropped')
-    expect(area()).toBeNull()
-    choose(toggle(), 'write')
-    await vi.waitFor(() => expect(area()?.value).toBe('青い花は避ける\n夕方に連絡'))
+    expect(v.element.querySelector<HTMLTextAreaElement>('textarea[name="memo"]')?.value).toBe('青い花は避ける\n夕方に連絡')
+    expect(v.text('has-memo')).toBe('あり')
     expect(v.has('input[name="receivedAt"]')).toBe(false)
     v.click('fix-received')
     await vi.waitFor(() => expect(document.activeElement).toBe(v.input('receivedAt')))
@@ -215,8 +293,11 @@ describe('画面: 書き足し', () => {
   it('一覧と開いた内容に、支払いと受け取り方が出る', async () => {
     const v = await openEdit(record({ ...full, paid: true }))
     expect(v.text('paid').trim()).toBe('済み')
-    expect(v.text('detail')).toContain('来店')
-    expect(v.text('detail')).toContain('現金')
+    expect(v.text('row')).toContain('来店')
+    expect(v.text('row')).toContain('現金')
+    // 開いた中には、行に出ている項目を重ねて出さない
+    expect(v.text('detail')).not.toContain('来店')
+    expect(v.text('detail')).not.toContain('現金')
     expect(v.text('detail')).not.toContain('お届け先')
   })
 
@@ -372,7 +453,7 @@ describe('画面: 書き足し', () => {
     v.click('open-form')
     await v.shown('drop')
     v.click('drop')
-    await vi.waitFor(() => expect(v.has('input[name="requestDetail"]')).toBe(false))
+    await vi.waitFor(() => expect(v.has('form[aria-label="編集"]')).toBe(false))
     expect(v.has('input[name="phone"]')).toBe(true)
     expect(v.text('notice')).toContain('保存できたか分かりません')
   })
@@ -394,11 +475,17 @@ describe('画面: 書き足し', () => {
     v.click('open-form')
     await v.shown('drop')
     v.click('drop')
-    await vi.waitFor(() => expect(v.has('input[name="requestDetail"]')).toBe(false))
+    await vi.waitFor(() => expect(v.has('form[aria-label="編集"]')).toBe(false))
     await vi.waitFor(() => expect(document.activeElement).toBe(v.input('name')))
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(document.activeElement).toBe(v.input('name'))
-    expect(v.get('[data-testid="edit"]').disabled).toBe(true)
+    // 登録の欄を開いている間は、編集の代わりに、そこへ戻るボタン。打ちかけの欄に戻る
+    expect(v.has('[data-testid="edit"]')).toBe(false)
+    expect(v.element.querySelector('[role="tooltip"]')?.textContent).toContain('電話の登録を済ませてください')
+    v.input('budget').focus()
+    v.get('[data-testid="back-to-form"]').focus()
+    v.click('back-to-form')
+    expect(document.activeElement).toBe(v.input('budget'))
   })
 
   it('受取日が打ちかけの時は、送らずに知らせる（前の日付を黙って消さない）', async () => {

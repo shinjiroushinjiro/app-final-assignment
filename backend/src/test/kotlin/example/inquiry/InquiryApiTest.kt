@@ -37,7 +37,9 @@ class InMemoryInquiryStore : InquiryStore {
     override fun add(new: NewInquiry, receivedAt: LocalDateTime): Inquiry {
         failure?.let { throw it }
         val saved = Inquiry(
-            items.size + 1L, new.customerName, new.phone, new.followUp.status() ?: InquiryStatus.ON_HOLD, receivedAt,
+            items.size + 1L, new.customerName, new.phone, new.status(), receivedAt,
+            requestDetail = new.requestDetail, budget = new.budget, pickupDate = new.pickupDate,
+            pickupTime = new.pickupTime, order = new.order,
             receivedBy = new.receivedBy, followUp = new.followUp, memo = new.memo,
         )
         items.add(saved)
@@ -171,6 +173,35 @@ class InquiryApiTest {
     }
 
     @Test
+    fun `登録の時に全部入れると、はじめから受付中で、そのまま保存される`() {
+        val body = """{"phone":"09000000000","name":"架空の客","requestDetail":"花束","budget":"3000",""" +
+            """"pickupDate":"2027-01-05","pickupTime":"午前中","receiveWay":"DELIVERY","prefecture":"架空県",""" +
+            """"city":"架空市1","paymentMethod":"CASH","paid":true,"cardMessage":"おめでとう"}"""
+        mockMvc.perform(register(body))
+            .andExpect(status().isCreated)
+            .andExpect(jsonPath("$.status").value("ACCEPTED"))
+            .andExpect(jsonPath("$.requestDetail").value("花束"))
+            .andExpect(jsonPath("$.pickupDate").value("2027-01-05"))
+            .andExpect(jsonPath("$.prefecture").value("架空県"))
+            .andExpect(jsonPath("$.paid").value(true))
+            .andExpect(jsonPath("$.noCard").value(false))
+    }
+
+    @Test
+    fun `登録でも、書き足しと同じ決まりで断る`() {
+        for ((extra, message) in listOf(
+            """"pickupDate":"2027-02-30"""" to "受取日が正しくありません",
+            """"receiveWay":"POST"""" to "受け取り方が正しくありません",
+            """"requestDetail":"${"あ".repeat(101)}"""" to "用件は 100 文字までです",
+        )) {
+            mockMvc.perform(register("""{"phone":"09000000000",$extra}"""))
+                .andExpect(status().isBadRequest)
+                .andExpect(jsonPath("$.message").value(message))
+        }
+        assertEquals(0, store.items.size)
+    }
+
+    @Test
     fun `利用者は、状態・受けた日時・番号を決められない`() {
         val body = """{"phone":"09000000000","status":"DONE","receivedAt":"2999-01-01T00:00:00","id":999}"""
         mockMvc.perform(register(body))
@@ -186,7 +217,7 @@ class InquiryApiTest {
             """{}""" to "電話番号を入力してください",
             """{"phone":"abc"}""" to "電話番号は、数字とハイフンだけで入力してください",
             """{"phone":"090"}""" to "電話番号の数字は、10〜11 けたで入力してください",
-            """{"phone":"09000000000","name":"${"あ".repeat(41)}"}""" to "お名前は 40 文字までです",
+            """{"phone":"09000000000","name":"${"あ".repeat(11)}"}""" to "お名前は 10 文字までです",
             """{"phone":null}""" to "電話番号を入力してください",
         )
         for ((body, message) in cases) {
@@ -458,7 +489,7 @@ class InquiryApiTest {
     }
 
     @Test
-    fun `相談は相談中、電話するは保留を優先。戻すと中身で決まり、電話のメモは残る`() {
+    fun `相談は電話の約束があっても相談中、電話するだけなら保留。戻すと中身で決まり、電話のメモは残る`() {
         addOne()
         fun send(version: Int, extra: String) =
             mockMvc.perform(change(body(version, full).dropLast(1) + ",$extra}")).andExpect(status().isOk)
@@ -467,9 +498,11 @@ class InquiryApiTest {
             .andExpect(jsonPath("$.status").value("CONSULTING"))
             .andExpect(jsonPath("$.consulting").value(true))
         send(2, """"consulting":true,"callRequested":true,"callMemo":" 在庫を確かめる\r\n折り返す """")
-            .andExpect(jsonPath("$.status").value("ON_HOLD"))
+            .andExpect(jsonPath("$.status").value("CONSULTING"))
             .andExpect(jsonPath("$.callMemo").value("在庫を確かめる\n折り返す"))
-        send(3, """"callRequested":false,"callMemo":"在庫を確かめる"""")
+        send(3, """"callRequested":true""")
+            .andExpect(jsonPath("$.status").value("ON_HOLD"))
+        send(4, """"callRequested":false,"callMemo":"在庫を確かめる"""")
             .andExpect(jsonPath("$.status").value("ACCEPTED"))
             .andExpect(jsonPath("$.callMemo").value("在庫を確かめる"))
     }
@@ -576,7 +609,7 @@ class InquiryApiTest {
         val before = addOne()
         val cases = listOf(
             body(1, full - "phone") to "電話番号を入力してください",
-            body(1, full + ("name" to "あ".repeat(41))) to "お名前は 40 文字までです",
+            body(1, full + ("name" to "あ".repeat(11))) to "お名前は 10 文字までです",
             body(1, full + ("requestDetail" to "あ".repeat(101))) to "用件は 100 文字までです",
             body(1, full + ("budget" to "あ".repeat(21))) to "予算は 20 文字までです",
             body(1, full + ("pickupTime" to "あ".repeat(21))) to "受取の時刻は 20 文字までです",

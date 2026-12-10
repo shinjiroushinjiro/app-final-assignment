@@ -166,9 +166,23 @@ class InquiryStoreDbTest {
         val consult = store.add(NewInquiry(null, "09000000001", followUp = FollowUp(consulting = true)), at)
         val call = store.add(NewInquiry(null, "09000000002", followUp = FollowUp(true, true, "架空のメモ")), at)
         assertEquals(InquiryStatus.CONSULTING, consult.status)
-        assertEquals(InquiryStatus.ON_HOLD, call.status)
+        assertEquals(InquiryStatus.CONSULTING, call.status)
         assertEquals(consult, store.find(consult.id))
         assertEquals(call, store.find(call.id))
+    }
+
+    @Test
+    fun `登録の時に全部入れた内容は、本物の DB にそのまま残る`() {
+        val order = OrderDetails(
+            ReceiveWay.DELIVERY, "000-0000", "架空県", "架空市1", "架空ビル", PaymentMethod.CASH, true, "おめでとう",
+        )
+        val new = NewInquiry(
+            "架空の客", "09000000000", requestDetail = "花束", budget = "3000",
+            pickupDate = java.time.LocalDate.parse("2027-01-05"), pickupTime = "午前中", order = order,
+        )
+        val saved = store.add(new, LocalDateTime.parse("2026-12-09T21:30:00"))
+        assertEquals(InquiryStatus.ACCEPTED, saved.status)
+        assertEquals(saved, store.find(saved.id))
     }
 
     @Test

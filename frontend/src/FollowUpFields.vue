@@ -1,23 +1,11 @@
 <script setup lang="ts">
-// 「相談」と「こちらから電話」の欄（登録と編集で同じ）。「電話する」の時だけ、下にメモの欄が出る。
-// 「電話しない」に戻しても、書いたメモは消さない。
-const consulting = defineModel<boolean>('consulting', { required: true })
+// 「こちらから電話」の欄（登録と編集で同じ）。「電話する」の時だけ、右の空いた所にメモの欄が出る。
+// 「電話しない」に戻しても、書いたメモは消さない。相談中にするのは、欄ではなく「相談中で登録・保存」のボタン。
 const callRequested = defineModel<boolean>('callRequested', { required: true })
 const callMemo = defineModel<string>('callMemo', { required: true })
 </script>
 
 <template>
-  <label>
-    <span class="label">相談</span>
-    <select
-      v-model="consulting"
-      name="consulting"
-      :class="{ consult: consulting }"
-    >
-      <option :value="false">しない</option>
-      <option :value="true">する</option>
-    </select>
-  </label>
   <label>
     <span class="label">こちらから電話</span>
     <select
@@ -28,10 +16,8 @@ const callMemo = defineModel<string>('callMemo', { required: true })
       <option :value="true">電話する</option>
     </select>
   </label>
-  <label
-    v-if="callRequested"
-    class="memo"
-  >
+  <!-- メモは「こちらから電話」の右の空いた所に出す（横いっぱいにすると、下の「メモ」との間が大きく空く） -->
+  <label v-if="callRequested">
     <span class="label">こちらから電話するメモ（空でもよい）</span>
     <textarea
       v-model="callMemo"
@@ -45,7 +31,5 @@ const callMemo = defineModel<string>('callMemo', { required: true })
 
 <style scoped>
 .label { display: block; margin-bottom: 4px; font-size: 0.85em; color: var(--sub); }
-.consult { background: var(--consult); font-weight: bold; }
-.memo { grid-column: 1 / -1; }
 textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: #fefffd; font: inherit; color: inherit; resize: vertical; }
 </style>

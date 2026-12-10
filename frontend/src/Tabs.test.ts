@@ -68,12 +68,15 @@ describe('画面: タブ', () => {
     record(4, { status: 'DONE' }),
   ]
 
-  it('件数が出て、タブで絞れる。「すべて」の完了は下にたたむ。期限切れは文字でも出す', async () => {
+  it('件数が出て、タブで絞れる。「すべて」の完了は下にたたむ。期限切れの行は赤枠の印を付け、言葉は読み上げに残す', async () => {
     const v = await open(items)
     expect(v.tab('ALL').textContent).toContain('すべて（3）')
     expect(v.tab('DONE').textContent).toContain('完了（1）')
     expect(v.names()).toEqual(['客1', '客2', '客3'])
     expect(v.get('[data-testid="due"]').textContent).toBe('期限切れ')
+    expect(v.get('[data-testid="due"]').classList.contains('sr-only')).toBe(true)
+    expect(v.get('[data-testid="row"]').classList.contains('late')).toBe(true)
+    expect(v.get('[data-testid="row"]').classList.contains('today')).toBe(false)
     v.get('[data-testid="done-fold"]').click()
     await vi.waitFor(() => expect(v.names()).toEqual(['客1', '客2', '客3', '客4']))
     v.tab('CONSULTING').click()
