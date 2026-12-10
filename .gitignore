@@ -16,6 +16,8 @@ id_rsa*
 id_ed25519*
 *-ed25519
 *-ed25519.pub
+# Terraform に読ませるために写した公開鍵（PC の名前が入ることがある）
+terraform/ssh.pub
 
 # 自分の PC だけの設定（接続先やパスワードが入ることがある）
 application-local.*

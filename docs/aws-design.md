@@ -45,7 +45,7 @@
 準備（料金なし）
 1. `aws login`。
 2. 道具の版を確かめ、シドニーで MySQL 9.7 と `db.t4g.micro` が選べるかを確かめる。
-3. SSH の鍵（合言葉あり）を用意し、`terraform.tfvars` に自分の IP と公開鍵を書く。`create_db = false`。
+3. SSH の鍵（合言葉あり）を用意し、公開鍵（`.pub`）を `terraform/ssh.pub` に写す。`terraform.tfvars` に自分の IP を書く。どちらも Git に入れない。
 
 第 1 段階: ネットワークとサーバー（1 時間 約 $0.019）
 
@@ -79,7 +79,7 @@ Amazon Linux 2023 の入れ物と、使い捨ての MySQL 9.7.4（暗号化を�
 - シドニーで、MySQL 9.7 と `db.t4g.micro` が選べるか（[AWS の発表](https://aws.amazon.com/about-aws/whats-new/2026/11/amazon-rds-mysql-974-available/)では 9.7 は提供開始）。
 
 設計図は `terraform/` に書いた（AWS 用の部品 `hashicorp/aws` 6.75.0。2026-12-11 に承認を得て入れた）。`terraform test` で入口・大きさ・暗号化を確かめた。`plan` はしていない。
-`terraform.tfvars` に書くのは、自分の IP と SSH の公開鍵の 1 行（秘密鍵は書かない）。
+`terraform.tfvars` に書くのは、自分の IP だけ。公開鍵は `terraform/ssh.pub` から読む（秘密鍵は写さない）。
 
 ## 決めたこと
 - **DB の管理者のパスワードの渡し方**（2026-12-11 にユーザーが決めた）: AWS の画面でコピーして、サーバーの入力欄に貼る。サーバーに追加の権限を付けない。もう 1 つの案（サーバーが自動で読む）は、乗っ取られると読まれるので選ばなかった。
