@@ -17,6 +17,8 @@ const emit = defineEmits<{
   abandon: [pending: Promise<unknown>] // 返事を待つ間に閉じた（保存されるかもしれない）
 }>()
 
+const CUSTOMER_NAME_MAX = 10 // 裏側の InquiryValidation と同じ
+
 const values = ref<InquiryInput>(reactive(blankInput()))
 const saving = ref(false) // 保存の返事を待っている間（もう一度押せなくする）
 const message = ref('')
@@ -48,7 +50,8 @@ function leaveContact(event: FocusEvent) {
 
 /** 候補を押したら、名前と電話番号を入れて、次の欄へ。名前の無い記録を選んだ時は、打った名前を残す。 */
 function pickContact(contact: Contact) {
-  if (contact.name) values.value.name = contact.name
+  // 前の記録の長い名前（11 文字以上）は、そのままでは登録できないので、打った名前を残す
+  if (contact.name && [...contact.name].length <= CUSTOMER_NAME_MAX) values.value.name = contact.name
   values.value.phone = contact.phone
   typing.value = 'phone'
   void nextTick(() => field('requestDetail')?.focus())
@@ -85,11 +88,11 @@ async function submit(consult: boolean) {
     message.value = '受取日が最後まで入っていません'
     return
   }
-  values.value.consulting = consult
   saving.value = true
   message.value = ''
   try {
-    pending = registerInquiry({ ...values.value, staffId: props.receiver?.id })
+    // 相談かどうかは、送る中身にだけ入れる（欄の値を変えると、失敗した後に書きかけの扱いになる）
+    pending = registerInquiry({ ...values.value, consulting: consult, staffId: props.receiver?.id })
     emit('saved', await pending)
   } catch (e) {
     if (e instanceof UncertainError) {
@@ -189,6 +192,15 @@ function cancel() {
         </button>
       </div>
     </div>
+    <!-- 上のボタンを押して断られた時に、下まで見なくても分かるように（読み上げは、下の 1 つだけ） -->
+    <p
+      v-if="message"
+      class="error"
+      aria-hidden="true"
+      data-testid="form-error-top"
+    >
+      {{ message }}
+    </p>
 
     <InquiryFields
       ref="fields"

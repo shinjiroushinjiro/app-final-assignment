@@ -56,6 +56,17 @@ describe('登録の欄: 候補', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
+  it('11 文字以上の名前の記録を選んだ時は、番号だけ入れる（そのままでは登録できないため）', async () => {
+    const view = mount(InquiryForm, { history: [{ customerName: '架空の長いお客様の名前', phone: '000-2222-3333' }] })
+    current = view
+    const name = pick<HTMLInputElement>(view.element, 'input[name="name"]')
+    const phone = pick<HTMLInputElement>(view.element, 'input[name="phone"]')
+    type(phone, '2222')
+    await vi.waitFor(() => pick(view.element, '[data-testid="candidate"]'))
+    pick<HTMLButtonElement>(view.element, '[data-testid="candidate"]').click()
+    await vi.waitFor(() => expect([name.value, phone.value]).toEqual(['', '000-2222-3333']))
+  })
+
   it('名前の無い記録を選んだ時は、打った名前を残す', async () => {
     const view = mount(InquiryForm, { history })
     current = view

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// 「こちらから電話」の欄（登録と編集で同じ）。「電話する」の時だけ、下にメモの欄が出る。
+// 「こちらから電話」の欄（登録と編集で同じ）。「電話する」の時だけ、右の空いた所にメモの欄が出る。
 // 「電話しない」に戻しても、書いたメモは消さない。相談中にするのは、欄ではなく「相談中で登録・保存」のボタン。
 const callRequested = defineModel<boolean>('callRequested', { required: true })
 const callMemo = defineModel<string>('callMemo', { required: true })

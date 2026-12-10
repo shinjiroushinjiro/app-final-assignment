@@ -149,6 +149,8 @@ function markLacking() {
 // 配達を選ぶと欄が増えるので、画面を描いた後に付ける
 watch(() => [lacking.value.join(), values.receiveWay], markLacking, { flush: 'post' })
 onMounted(markLacking)
+// 時刻指定と選び方を行き来すると、ボタンが作り直されて印が消える。押した後に付け直す
+const markAgain = () => { void nextTick(markLacking) }
 
 /** 開いたら、次に埋める欄にカーソルを置く。全部あれば、お名前。 */
 onMounted(() => {
@@ -181,14 +183,14 @@ async function submit(consult: boolean) {
     message.value = '受取日が最後まで入っていません'
     return
   }
-  values.consulting = consult
   saving.value = true
   message.value = ''
   changed.value = []
   try {
     // 受けた日時は、直した時だけ送る（送らなければ、秒まで元のまま）
     const receivedAt = values.receivedAt === initial.receivedAt ? undefined : values.receivedAt
-    pending = updateInquiry(props.item.id, version, { ...values, receivedAt })
+    // 相談かどうかは、送る中身にだけ入れる（欄の値を変えると、失敗した後に書きかけの扱いになる）
+    pending = updateInquiry(props.item.id, version, { ...values, consulting: consult, receivedAt })
     emit('saved', await pending)
   } catch (e) {
     // 入力は残したまま、理由を出す
@@ -293,6 +295,8 @@ defineExpose({ requestClose })
     autocomplete="off"
     @submit.prevent
     @keydown="onKey"
+    @click="markAgain"
+    @keyup="markAgain"
     @focusin="rememberInput"
   >
     <!-- 登録の欄と取り違えないように、「編集中」と、だれの記録かを、状態の色の帯で出す -->
@@ -337,6 +341,15 @@ defineExpose({ requestClose })
         </button>
       </div>
     </div>
+    <!-- 上のボタンを押して断られた時に、下まで見なくても分かるように（読み上げは、下の 1 つだけ） -->
+    <p
+      v-if="message"
+      class="error"
+      aria-hidden="true"
+      data-testid="form-error-top"
+    >
+      {{ message }}
+    </p>
 
     <InquiryFields
       ref="fields"

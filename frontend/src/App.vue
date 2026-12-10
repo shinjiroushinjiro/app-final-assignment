@@ -401,7 +401,7 @@ async function onAbandon(pending: Promise<unknown>, close: () => void = closeFor
         <!-- 電話が来たらすぐ押せるように、カードの外の上（「＋ 登録」と同じ場所と大きさ）に置く -->
         <button
           type="button"
-          class="call"
+          class="call pc-only"
           data-testid="register-from-edit"
           @click="openForm"
         >

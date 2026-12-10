@@ -76,6 +76,25 @@ async function openEdit(item = record(), ...replies: (Response | Error | Promise
 }
 
 describe('画面: 書き足し', () => {
+  it('何も打たずに「相談中で保存」して失敗しても、書きかけにはしない。理由は上にも出る', async () => {
+    const v = await openEdit(record(), new Error('切れた'))
+    v.click('submit-consult')
+    await v.shown('form-error-top')
+    expect(v.sent(1)).toMatchObject({ consulting: true })
+    v.click('cancel')
+    await v.closed()
+  })
+
+  it('時刻指定から選び方に戻っても、足りない欄の印は残る', async () => {
+    const v = await openEdit()
+    const marked = () => v.get('[data-testid="slot"]').classList.contains('lack')
+    await vi.waitFor(() => expect(marked()).toBe(true))
+    v.click('exact')
+    await nextTick()
+    v.click('exact')
+    await vi.waitFor(() => expect(marked()).toBe(true))
+  })
+
   it('開くと、足りない項目を示し、最初の空の欄にカーソルがある', async () => {
     const v = await openEdit()
     expect(v.text('need')).toContain('用件・予算・受取日・受取の時刻')

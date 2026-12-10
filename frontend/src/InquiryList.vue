@@ -549,7 +549,7 @@ dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .back-box { position: relative; }
 /* 上のメモなどに重ねないように、ボタンの右の空いた所に出す */
-.hint { position: absolute; z-index: 6; left: calc(100% + 10px); top: 50%; transform: translateY(-50%); padding: 8px 12px; background: var(--panel); border: 2px solid #e5a3bd; border-radius: 12px; box-shadow: 0 6px 18px rgb(0 0 0 / 18%); font-size: 0.85em; white-space: nowrap; visibility: hidden; }
+.hint { position: absolute; z-index: 6; left: calc(100% + 10px); top: 50%; transform: translateY(-50%); padding: 8px 12px; background: var(--panel); border: 2px solid #e5a3bd; border-radius: 12px; box-shadow: 0 6px 18px rgb(0 0 0 / 18%); font-size: 0.85em; white-space: nowrap; visibility: hidden; pointer-events: none; } /* 隣のボタンに重なっても、押すのを邪魔しない */
 .back-box:hover .hint, .back-box:focus-within .hint { visibility: visible; }
 .spacer { margin-left: auto; }
 .cancelled { display: inline-block; margin-left: 6px; padding: 1px 6px; border: 1px solid var(--sub); border-radius: 6px; font-size: 0.8em; }
