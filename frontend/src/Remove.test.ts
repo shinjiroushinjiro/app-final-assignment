@@ -89,6 +89,22 @@ describe('画面: 削除と取りやめ', () => {
   })
 })
 
+describe('画面: スマホの幅は見るだけ', () => {
+  // 幅の決まり（style.css）は jsdom では働かない。ここでは、変える操作に隠す印があることを確かめる
+  it('開いた行と一覧の上の、変える操作には、全部に pc-only が付く', async () => {
+    const v = await open(json([record(1), record(2, { status: 'ACCEPTED' }), record(3, { status: 'UNPAID' })]))
+    for (const row of v.element.querySelectorAll<HTMLElement>('[data-testid="row"]')) {
+      row.click()
+      await v.shown('edit')
+      const changing = [...v.element.querySelectorAll('[data-testid="detail"] button')]
+      expect(changing.length).toBeGreaterThan(0)
+      expect(changing.filter((button) => !button.closest('.pc-only'))).toEqual([])
+    }
+    expect(v.get('[data-testid="open-form"]').classList).toContain('pc-only')
+    expect(v.get<HTMLElement>('[data-testid="view-only"]').classList).toContain('narrow-only')
+  })
+})
+
 describe('画面: 戻った時の読み直し', () => {
   it('戻ると読み直して、時刻を出す。打ちかけの入力は消さない', async () => {
     const v = await open(json([record(1)]), json([record(1), record(2)]))

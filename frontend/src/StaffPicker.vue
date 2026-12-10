@@ -129,6 +129,7 @@ function onKey(event: KeyboardEvent) {
     <button
       ref="manageButton"
       type="button"
+      class="pc-only"
       data-testid="manage-staff"
       :aria-expanded="open"
       @click="toggle"

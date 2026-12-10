@@ -28,3 +28,10 @@ input { width: 100%; min-height: 42px; padding: 6px 10px; border: 1px solid var(
 :focus-visible { outline: 3px solid var(--main); outline-offset: 2px; }
 .note { color: var(--sub); font-size: 0.85em; }
 .error { color: var(--unpaid-text); font-weight: bold; }
+/* スマホの幅は「見るだけ」（要件定義書 F-9）。変える操作の入口に pc-only を付ける。
+   見せ方だけの決まりで、守りではない（書き換えを守るのはログイン）。開いてある入力欄は、打った内容を失わないように隠さない */
+.narrow-only { display: none; }
+@media (max-width: 700px) {
+  .pc-only { display: none !important; }
+  .narrow-only { display: inline; }
+}
