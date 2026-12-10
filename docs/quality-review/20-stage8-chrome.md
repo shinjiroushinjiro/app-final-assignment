@@ -30,7 +30,11 @@
 | 電話番号にハイフンと 11 けたの上限 | `text.ts` の `formatPhone`、`InquiryFields.vue` | Chrome で 1 字ずつ打って消す、試験 |
 | 開いたメモをやめる（中身は残す） | `MemoField.vue` | Chrome、試験 |
 
-試験: 画面 131、裏側とデータベースは全部通った。気づき 2（編集のすき間）は残る。
+| 欄のすき間を左右と同じに | 間を 14px にそろえ、候補とカードの選択肢は重ねて出す（`InquiryFields.vue`・`InquiryForm.vue`・`CardField.vue`） | Chrome の写真、候補が出ても下の欄は 0px |
+| Enter で時刻とメモへ、矢印キーで時刻を選ぶ | `TimePicker.vue`・`MemoField.vue`・登録と編集の Enter | Chrome で順番と矢印、試験 |
+| 時刻指定から戻れる | 指定中は「やめる」 | Chrome、試験 |
+
+試験: 画面 132、裏側とデータベースは全部通った。気づき 2（編集のすき間）は残る。
 
 ## 確かめていないこと
 手で打つ操作（日本語入力の変換の確定、全角の電話番号、押し心地）。Chrome での名前の管理のうち、狭い幅の部分。

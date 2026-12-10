@@ -37,6 +37,15 @@ onMounted(() => field('name')?.focus())
 const typing = ref<'name' | 'phone'>('name') // 最後に打った欄
 const candidates = computed(() => suggest(props.history ?? [], typing.value, { name: values.value.name, phone: values.value.phone }))
 
+// 候補は欄の上に重なるので、お名前か電話番号の欄にいる間だけ出す
+const nearContact = ref(false)
+const isContact = (element: EventTarget | null) =>
+  element instanceof HTMLElement && element.matches('[name="name"], [name="phone"], [data-testid="candidate"]')
+
+function leaveContact(event: FocusEvent) {
+  if (!isContact(event.relatedTarget)) nearContact.value = false
+}
+
 /** 候補を押したら、名前と電話番号を入れて、次の欄へ。名前の無い記録を選んだ時は、打った名前を残す。 */
 function pickContact(contact: Contact) {
   if (contact.name) values.value.name = contact.name
@@ -60,11 +69,13 @@ function onEnter(event: KeyboardEvent) {
     return
   }
   if (event.key !== 'Enter') return
-  // ボタンの上の Enter はそのボタンを押し、メモの Enter は改行する
-  if (!(event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement)) return
+  // ボタンの上の Enter はそのボタンを押し、メモの Enter は改行する。
+  // 受取の時刻のボタンだけは、欄と同じで次へ進む（時刻は矢印キーで選ぶ）
+  const target = event.target as HTMLElement
+  if (!(target instanceof HTMLInputElement || target instanceof HTMLSelectElement || target.dataset.enter === 'next')) return
   event.preventDefault()
-  const inputs = [...(form.value?.querySelectorAll<HTMLElement>('input, select, textarea') ?? [])]
-  inputs[inputs.indexOf(event.target) + 1]?.focus()
+  const stops = [...(form.value?.querySelectorAll<HTMLElement>('input, select, textarea, [data-enter]') ?? [])]
+  stops[stops.indexOf(target) + 1]?.focus()
 }
 
 /** 登録する。consult が true なら「相談中」にする。 */
@@ -109,6 +120,7 @@ function keepEditing() {
 }
 
 function rememberInput(event: FocusEvent) {
+  nearContact.value = isContact(event.target)
   if (!(event.target instanceof HTMLButtonElement)) lastInput = event.target as HTMLElement
 }
 
@@ -133,6 +145,7 @@ function cancel() {
     @submit.prevent="submit(false)"
     @keydown="onEnter"
     @focusin="rememberInput"
+    @focusout="leaveContact"
   >
     <!-- 欄が長いので、同じボタンを上と下の両方に置く -->
     <div class="top">
@@ -173,23 +186,23 @@ function cancel() {
       @typed="typing = $event"
     >
       <template #candidates>
-        <!-- 候補が出ても下の欄が動かないように、場所を取っておく -->
-        <div
-          class="candidates"
-          aria-live="polite"
-        >
-          <template v-if="candidates.length">
+        <div aria-live="polite">
+          <div
+            v-if="nearContact && candidates.length"
+            class="candidates"
+          >
             <span class="note">過去の記録から:</span>
             <button
               v-for="contact in candidates"
               :key="`${contact.name}/${contact.phone}`"
               type="button"
               data-testid="candidate"
+              @mousedown.prevent
               @click="pickContact(contact)"
             >
               {{ contact.name || '（名前なし）' }}　{{ contact.phone }}
             </button>
-          </template>
+          </div>
         </div>
       </template>
     </InquiryFields>
@@ -269,7 +282,7 @@ function cancel() {
 .top > *, .bottom > * { grid-row: 1; }
 .receiver { grid-column: 1; margin: 0; }
 .top .actions, .bottom .actions { grid-column: 2; }
-.candidates { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 42px; }
+.candidates { position: absolute; z-index: 6; top: calc(100% + 4px); left: 0; right: 0; display: flex; flex-direction: column; gap: 6px; padding: 10px; background: var(--panel); border: 2px solid var(--main); border-radius: 12px; box-shadow: 0 6px 18px rgb(0 0 0 / 18%); }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .bottom { margin-top: 14px; }
 .bottom .cancel { grid-column: 3; justify-self: end; }

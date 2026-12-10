@@ -53,12 +53,51 @@ describe('登録の欄: 入力の動き', () => {
     type(phone, '09000000000')
     expect(press(phone, 'Enter')).toBe(true)
     expect(document.activeElement?.getAttribute('name')).toBe('requestDetail')
-    const last = document.querySelector<HTMLSelectElement>('select[name="callRequested"]')!
-    last.focus()
-    expect(press(last, 'Enter')).toBe(true)
-    expect(document.activeElement).toBe(last)
+    // 受取日の次は受取の時刻。時刻のボタンの Enter は、開かずに次の欄へ
+    const date = document.querySelector<HTMLInputElement>('input[name="pickupDate"]')!
+    date.focus()
+    press(date, 'Enter')
+    const time = document.activeElement as HTMLElement
+    expect(time.getAttribute('data-testid')).toBe('slot')
+    expect(press(time, 'Enter')).toBe(true)
+    expect(document.activeElement?.getAttribute('name')).toBe('receiveWay')
+    // こちらから電話の次はメモのボタン。そこの Enter は止めない（押して、欄を開く）
+    const call = document.querySelector<HTMLSelectElement>('select[name="callRequested"]')!
+    call.focus()
+    press(call, 'Enter')
+    const memo = document.activeElement as HTMLElement
+    expect(memo.getAttribute('data-testid')).toBe('write-memo')
+    expect(press(memo, 'Enter')).toBe(false)
     await settle()
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('時刻は矢印キーで選べる。指定中はボタンが「やめる」になり、押すと戻る', async () => {
+    const { view } = open()
+    const q = <T extends HTMLElement>(s: string) => pick<T>(view.element, s)
+    const slot = () => q<HTMLButtonElement>('[data-testid="slot"]')
+    slot().focus()
+    press(slot(), 'ArrowDown')
+    await vi.waitFor(() => expect(document.activeElement?.getAttribute('data-slot')).toBe('午前中'))
+    const move = (key: string, expected: string) => {
+      press(document.activeElement as HTMLElement, key)
+      expect(document.activeElement?.getAttribute('data-slot')).toBe(expected)
+    }
+    move('ArrowDown', '9〜10時')
+    move('ArrowRight', '13〜14時')
+    move('ArrowRight', '14〜15時')
+    move('ArrowUp', '午後中')
+    move('ArrowLeft', '午前中')
+    move('ArrowRight', '午後中')
+    ;(document.activeElement as HTMLButtonElement).click()
+    await vi.waitFor(() => expect(slot().textContent).toContain('午後中'))
+    const exact = () => q<HTMLButtonElement>('[data-testid="exact"]')
+    expect(exact().textContent?.trim()).toBe('時刻指定')
+    exact().click()
+    await vi.waitFor(() => expect(exact().textContent?.trim()).toBe('やめる'))
+    exact().click()
+    await vi.waitFor(() => expect(exact().textContent?.trim()).toBe('時刻指定'))
+    expect(slot().textContent).toContain('時刻を選ぶ')
   })
 
   it('漢字の変換を確定する Enter では、動かない', () => {

@@ -54,8 +54,11 @@ function onFocusOut(event: FocusEvent) {
         @input="onInput"
       >
     </label>
-    <!-- 場所は先に空けておく（重ねると、下の「保存」が隠れる） -->
-    <div class="options">
+    <!-- すき間を空けないよう、欄にいる間だけ下に重ねて出す -->
+    <div
+      v-if="focused"
+      class="options"
+    >
       <template v-if="focused">
         <!-- mousedown を止めて、欄からカーソルが外れて選択肢が消えるのを防ぐ -->
         <button
@@ -78,6 +81,7 @@ function onFocusOut(event: FocusEvent) {
 
 <style scoped>
 label > span { display: block; margin-bottom: 4px; font-size: 0.85em; color: var(--sub); }
-.options { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 48px; margin-top: 4px; font-size: 0.9em; }
+.card-field { position: relative; }
+.options { position: absolute; z-index: 4; top: 100%; left: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 8px; background: var(--panel); border: 1px solid var(--button-line); border-radius: 12px; box-shadow: 0 6px 18px rgb(0 0 0 / 14%); font-size: 0.9em; }
 button[aria-pressed="true"] { background: var(--soft); border-color: var(--main); font-weight: bold; }
 </style>

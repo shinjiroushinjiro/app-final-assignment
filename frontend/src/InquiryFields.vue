@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // 問い合わせの入力欄ひとそろい（登録と編集で同じ並び）。値は、親が持つ入れ物をそのまま書き換える。
-// candidates の差し込み口は用件の下の 1 行、既定の差し込み口はいちばん下。
+// candidates の差し込み口は電話番号の欄の下、既定の差し込み口はいちばん下。
 import { computed, ref } from 'vue'
 import type { InquiryInput } from './api'
 import CardField from './CardField.vue'
@@ -76,19 +76,23 @@ defineExpose({ prepare })
         @input="emit('typed', 'name')"
       >
     </label>
-    <label>
-      <span>電話番号（必ず）</span>
-      <input
-        :value="values.phone"
-        name="phone"
-        maxlength="20"
-        inputmode="tel"
-        placeholder="090-0000-0000"
-        @input="onPhone"
-        @compositionend="onPhone"
-        @change="fixPhone"
-      >
-    </label>
+    <!-- candidates は、この欄のすぐ下に重ねて出す（下の欄は動かさず、すき間も空けない） -->
+    <div class="phone-cell">
+      <label>
+        <span>電話番号（必ず）</span>
+        <input
+          :value="values.phone"
+          name="phone"
+          maxlength="20"
+          inputmode="tel"
+          placeholder="090-0000-0000"
+          @input="onPhone"
+          @compositionend="onPhone"
+          @change="fixPhone"
+        >
+      </label>
+      <slot name="candidates" />
+    </div>
     <label>
       <span>用件（花束・アレンジなど）</span>
       <input
@@ -97,7 +101,6 @@ defineExpose({ prepare })
         maxlength="100"
       >
     </label>
-    <slot name="candidates" />
     <label>
       <span>予算（税込）</span>
       <input
@@ -221,7 +224,9 @@ defineExpose({ prepare })
 </template>
 
 <style scoped>
-.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 14px; border: 0; margin: 0; padding: 0; min-width: 0; }
+/* 行の間は、左右の欄の間と同じ幅にそろえる */
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; border: 0; margin: 0; padding: 0; min-width: 0; }
+.phone-cell { position: relative; }
 label > span:first-child { display: block; margin-bottom: 4px; font-size: 0.85em; color: var(--sub); }
 .warn { display: block; margin-top: 4px; font-size: 0.85em; font-weight: bold; color: var(--unpaid-text); }
 .grid > * { min-width: 0; }

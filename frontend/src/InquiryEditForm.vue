@@ -112,8 +112,10 @@ const needText = computed(() => {
 const canConsult = computed(() => !cancelled.value && status.value !== 'DONE' && status.value !== 'UNPAID')
 const consultingNow = computed(() => canConsult.value && status.value === 'CONSULTING')
 
+// Enter で移る先（欄と、受取の時刻・閉じているメモのボタン）
 const inputs = () =>
-  [...(form.value?.querySelectorAll<HTMLElement>('input, select, textarea') ?? [])].filter((e) => !e.matches(':disabled'))
+  [...(form.value?.querySelectorAll<HTMLElement>('input, select, textarea, [data-enter]') ?? [])]
+    .filter((e) => !e.matches(':disabled'))
 
 // 「足りない項目」の名前から、その欄を探す
 const FIELD_OF: Record<string, string> = {
@@ -138,8 +140,9 @@ function onKey(event: KeyboardEvent) {
     else cancel()
     return
   }
-  const target = event.target
-  if (event.key !== 'Enter' || !(target instanceof HTMLInputElement || target instanceof HTMLSelectElement)) return
+  const target = event.target as HTMLElement
+  if (event.key !== 'Enter') return
+  if (!(target instanceof HTMLInputElement || target instanceof HTMLSelectElement || target.dataset.enter === 'next')) return
   event.preventDefault()
   const all = inputs()
   all[all.indexOf(target) + 1]?.focus()

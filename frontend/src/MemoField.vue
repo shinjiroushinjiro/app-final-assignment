@@ -25,6 +25,7 @@ function toggle() {
     <button
       type="button"
       data-testid="write-memo"
+      :data-enter="open ? undefined : 'stop'"
       :aria-expanded="open"
       @click="toggle"
     >
