@@ -443,7 +443,7 @@ async function onAbandon(pending: Promise<unknown>, close: () => void = closeFor
 /* 一覧は横に広く使う。登録と編集の欄は、目を大きく動かさないよう今の幅のまま */
 .wrap { max-width: 1400px; margin: 0 auto; padding: 12px; }
 .brand { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; background: var(--head); border: 1px solid var(--line); border-radius: 18px; padding: 10px 18px; margin-bottom: 12px; }
-.brand svg { width: 46px; height: 46px; margin: -4px 0; flex: none; }
+.brand svg { width: 46px; height: 46px; margin: -4px 0; flex: none; opacity: 0.6; } /* 絵は淡くして、店名やボタンより目立たせない */
 .brand h1 { margin: 0; font-size: 1.15em; }
 /* 右端は「名前の管理」（StaffPicker.vue）とログアウト。幅が狭くて前者が無い時は、これが右に寄る */
 .end { order: 2; flex: none; }
