@@ -23,11 +23,12 @@ data class OrderDetails(
     val paymentMethod: PaymentMethod? = null,
     val paid: Boolean = false,
     val cardMessage: String? = null,
-    val noCard: Boolean = false,
+    /** 文面が無ければ「カードなし」（最初から選ばれている）。 */
+    val noCard: Boolean = cardMessage == null,
 ) {
     /** 受付中に必要な欄がそろっているか。支払いが「まだ」でもよい。郵便番号と建物名は無くてもよい。 */
     fun complete(): Boolean =
-        receiveWay != null && paymentMethod != null && (cardMessage != null || noCard) &&
+        receiveWay != null && paymentMethod != null &&
             (receiveWay != ReceiveWay.DELIVERY || (prefecture != null && city != null))
 }
 

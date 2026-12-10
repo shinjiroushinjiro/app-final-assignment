@@ -118,7 +118,6 @@ class JdbcInquiryStore(private val jdbc: JdbcClient) : InquiryStore {
             paymentMethod = rs.getString("payment_method")?.let { PaymentMethod.valueOf(it) },
             paid = rs.getBoolean("paid"),
             cardMessage = rs.getString("card_message"),
-            noCard = rs.getBoolean("no_card"),
         ),
     )
 

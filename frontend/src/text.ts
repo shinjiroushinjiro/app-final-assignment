@@ -28,8 +28,6 @@ export function missingFields(values: {
   prefecture?: string | null
   city?: string | null
   paymentMethod?: string | null
-  cardMessage?: string | null
-  noCard?: boolean
 }): string[] {
   const filled = (value?: string | null) => Boolean(value?.trim())
   const required: [boolean, string][] = [
@@ -42,7 +40,6 @@ export function missingFields(values: {
     [values.receiveWay !== 'DELIVERY' || filled(values.prefecture), '都道府県'],
     [values.receiveWay !== 'DELIVERY' || filled(values.city), '市区町村と番地'],
     [filled(values.paymentMethod), '支払い方法'],
-    [values.noCard === true || filled(values.cardMessage), 'カード'],
   ]
   return required.filter(([ok]) => !ok).map(([, label]) => label)
 }

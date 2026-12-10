@@ -404,8 +404,8 @@ class InquiryApiTest {
         val cases = listOf(
             body(1, full + ("receiveWay" to "POST")) to "受け取り方が正しくありません",
             body(1, full + ("paymentMethod" to "CARD")) to "支払い方法が正しくありません",
-            body(1, full + ("cardMessage" to "あ".repeat(101))) to "カードの文面は 100 文字までです",
-            body(1, full).dropLast(1) + ""","noCard":true}""" to "カードの文面か「カードなし」の、どちらかにしてください",
+            body(1, full + ("cardMessage" to "あ".repeat(101))) to "メッセージカードは 100 文字までです",
+            body(1, full).dropLast(1) + ""","noCard":true}""" to "メッセージカードか「カードなし」の、どちらかにしてください",
             body(1, delivery + ("postalCode" to "12345")) to "郵便番号は、7 けたの数字で入力してください",
             body(1, delivery + ("prefecture" to "あ".repeat(11))) to "都道府県は 10 文字までです",
             body(1, delivery + ("city" to "あ".repeat(101))) to "市区町村と番地は 100 文字までです",
@@ -437,13 +437,17 @@ class InquiryApiTest {
     fun `どれか 1 つでも欠けると保留。受付中の欄を消せば、保留に戻る`() {
         addOne()
         var version = 1
-        for (missing in listOf("name", "requestDetail", "budget", "pickupDate", "pickupTime", "receiveWay", "paymentMethod", "cardMessage")) {
+        for (missing in listOf("name", "requestDetail", "budget", "pickupDate", "pickupTime", "receiveWay", "paymentMethod")) {
             mockMvc.perform(change(body(version++, full)))
                 .andExpect(jsonPath("$.status").value("ACCEPTED"))
             mockMvc.perform(change(body(version++, full - missing)))
                 .andExpect(status().isOk)
                 .andExpect(jsonPath("$.status").value("ON_HOLD"))
         }
+        // メッセージカードは、空なら「カードなし」なので、受付中のまま
+        mockMvc.perform(change(body(version++, full - "cardMessage")))
+            .andExpect(jsonPath("$.status").value("ACCEPTED"))
+            .andExpect(jsonPath("$.noCard").value(true))
         // 空白だけは、空と同じ
         mockMvc.perform(change(body(version, full + ("budget" to " 　 "))))
             .andExpect(jsonPath("$.status").value("ON_HOLD"))

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 import App from './App.vue'
 import { mount, pick, press, type } from './testing'
 import { formatPickup, missingFields, todayInJapan } from './text'
@@ -13,11 +14,11 @@ const record = (over: Record<string, unknown> = {}) => ({
 })
 const full = {
   requestDetail: '花束', budget: '3000円', pickupDate: '2027-12-24', pickupTime: '午前中',
-  receiveWay: 'VISIT', paymentMethod: 'CASH', noCard: true,
+  receiveWay: 'VISIT', paymentMethod: 'CASH',
 }
 const emptyOrder = {
   receiveWay: '', postalCode: '', prefecture: '', city: '', building: '', paymentMethod: '', paid: false,
-  cardMessage: '', noCard: false,
+  cardMessage: '',
 }
 
 /** 選ぶ欄（select）や、チェックの欄を変える。 */
@@ -98,7 +99,8 @@ describe('画面: 書き足し', () => {
     v.get('[data-slot="午前中"]').click()
     choose(v.get<HTMLSelectElement>('select[name="receiveWay"]'), 'VISIT')
     choose(v.get<HTMLSelectElement>('select[name="paymentMethod"]'), 'CASH')
-    choose(v.input('noCard'), true)
+    // メッセージカードは、触らなくても「カードなし」
+    expect(v.input('cardMessage').value).toBe('カードなし')
     await vi.waitFor(() => expect(v.text('need')).toContain('受付中」になります'))
     v.click('submit')
     await v.closed()
@@ -128,14 +130,31 @@ describe('画面: 書き足し', () => {
     await v.shown('address-dropped')
   })
 
-  it('カードの文面がある間は「カードなし」を選べず、選んだ間は文面を打てない', async () => {
+  it('メッセージカードは最初「カードなし」。欄を押すと空になって打て、「カードなし」で消し、もう一度で戻す', async () => {
     const v = await openEdit()
-    type(v.input('cardMessage'), 'おめでとう')
-    await vi.waitFor(() => expect(v.input('noCard').disabled).toBe(true))
-    type(v.input('cardMessage'), '')
-    await vi.waitFor(() => expect(v.input('noCard').disabled).toBe(false))
-    choose(v.input('noCard'), true)
-    await vi.waitFor(() => expect(v.input('cardMessage').disabled).toBe(true))
+    const field = v.input('cardMessage')
+    const option = () => v.get('[data-testid="no-card"]')
+    expect(field.value).toBe('カードなし')
+    field.focus()
+    await vi.waitFor(() => expect(field.value).toBe(''))
+    expect(option().getAttribute('aria-pressed')).toBe('true')
+    type(field, 'おめでとう')
+    await vi.waitFor(() => expect(option().getAttribute('aria-pressed')).toBe('false'))
+    option().click()
+    await vi.waitFor(() => expect(field.value).toBe(''))
+    option().click()
+    await vi.waitFor(() => expect(field.value).toBe('おめでとう'))
+    v.input('budget').focus()
+    await vi.waitFor(() => expect(v.has('[data-testid="no-card"]')).toBe(false))
+    expect(field.value).toBe('おめでとう')
+    // 「カードなし」と打っても、文面にはしない
+    field.focus()
+    type(field, 'カードなし')
+    await nextTick()
+    v.input('budget').focus()
+    await vi.waitFor(() => expect(field.value).toBe('カードなし'))
+    field.focus()
+    await vi.waitFor(() => expect(field.value).toBe(''))
   })
 
   it('一覧と開いた内容に、支払いと受け取り方が出る', async () => {

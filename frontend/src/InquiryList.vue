@@ -38,7 +38,7 @@ const detailOf = (item: Inquiry): [string, string | null | undefined][] => [
   ...(item.receiveWay === 'DELIVERY' ? [['お届け先', addressOf(item)] as [string, string]] : []),
   ['支払い方法', METHOD_LABELS[item.paymentMethod ?? '']],
   ['支払い', item.paid ? '済み' : 'まだ'],
-  ['カード', item.noCard ? 'なし' : item.cardMessage],
+  ['メッセージカード', item.cardMessage || 'カードなし'],
   ['受けた日時', formatReceived(item.receivedAt)],
   ['受けた人', item.receivedBy],
 ]
