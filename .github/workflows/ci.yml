@@ -50,6 +50,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
+          # Gradle の部品を保存して使い回す（毎回取りに行くと、配布元の混雑（429）で失敗することがある）
+          cache: gradle
 
       # DB を使う試験のために、手元と同じ docker-compose.yml で MySQL を起動する。
       # パスワードは、この実行のためだけの乱数（保存しない。画面のログでは伏せる。Git には入らない）。
