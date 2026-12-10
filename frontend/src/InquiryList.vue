@@ -42,6 +42,7 @@ const detailOf = (item: Inquiry): [string, string | null | undefined][] => [
   ['相談', item.consulting ? 'する' : 'しない'],
   ['こちらから電話', item.callRequested ? '電話する' : '電話しない'],
   ...(item.callMemo ? [['電話のメモ', item.callMemo] as [string, string]] : []),
+  ...(item.memo ? [['メモ', item.memo] as [string, string]] : []),
   ['受けた日時', formatReceived(item.receivedAt)],
   ['受けた人', item.receivedBy],
 ]
@@ -130,7 +131,7 @@ function statusOf(status: InquiryStatus) {
           >
             <!-- 行のどこを押しても開く。キーボードでは、名前のボタンで開く（その押下も、行に届く） -->
             <tr
-              :class="['row', { 'with-call': toCall(item) }]"
+              :class="['row', { 'with-lines': toCall(item) || item.memo }]"
               data-testid="row"
               @click="toggle(item.id)"
             >
@@ -168,13 +169,23 @@ function statusOf(status: InquiryStatus) {
               </td>
             </tr>
             <tr
-              v-if="toCall(item)"
-              class="call-line"
-              data-testid="call-line"
+              v-if="toCall(item) || item.memo"
+              class="sub-lines"
               @click="toggle(item.id)"
             >
               <td colspan="6">
-                <strong>こちらから電話</strong> {{ firstLine(item.callMemo) }}
+                <div
+                  v-if="toCall(item)"
+                  data-testid="call-line"
+                >
+                  <strong>こちらから電話</strong> {{ firstLine(item.callMemo) }}
+                </div>
+                <div
+                  v-if="item.memo"
+                  data-testid="memo-line"
+                >
+                  <strong>メモ</strong> {{ firstLine(item.memo) }}
+                </div>
               </td>
             </tr>
             <tr
@@ -262,9 +273,9 @@ tr:last-child td { border-bottom: 0; }
 dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; margin: 0 0 10px; }
 dt { color: var(--sub); font-size: 0.85em; }
 dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
-.with-call td { border-bottom: 0; }
-.call-line { cursor: pointer; }
-.call-line td { padding-top: 0; font-size: 0.9em; }
+.with-lines td { border-bottom: 0; }
+.sub-lines { cursor: pointer; }
+.sub-lines td { padding-top: 0; font-size: 0.9em; }
 .need { margin: 0 0 10px; font-weight: bold; }
 th:nth-child(2) { width: 24%; }
 th:nth-child(4) { width: 24%; }
@@ -273,8 +284,8 @@ th:last-child, td[data-testid="paid"] { white-space: nowrap; }
 /* 狭い幅（スマホ）では、1 件を 2 列に積む。列の見出しは出さない */
 @media (max-width: 700px) {
   thead { display: none; }
-  table, tbody, .row, .detail, .detail td, .call-line, .call-line td { display: block; }
-  .row.with-call { border-bottom: 0; }
+  table, tbody, .row, .detail, .detail td, .sub-lines, .sub-lines td { display: block; }
+  .row.with-lines { border-bottom: 0; }
   .row { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; padding: 10px; border-bottom: 1px solid var(--line); }
   .row td { padding: 0; border: 0; }
   td[data-testid="paid"]::before { content: "支払い: "; } /* 見出しが無いので、何の「まだ」かを添える */

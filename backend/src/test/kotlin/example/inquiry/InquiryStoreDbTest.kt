@@ -144,13 +144,13 @@ class InquiryStoreDbTest {
             paid = true, cardMessage = "おめでとう😀",
         )
         val change = InquiryChange("花子", "09000000000", "花束😀", "3000円", LocalDate.parse("2026-12-24"), "午前中", order,
-            FollowUp(callMemo = "在庫を確かめる\n折り返す😀"))
+            FollowUp(callMemo = "在庫を確かめる\n折り返す😀"), "メモ\n2 行目", LocalDateTime.parse("2026-12-01T09:30"))
 
         assertTrue(store.update(saved.id, 1, change, change.status()))
         val after = saved.copy(
             customerName = "花子", status = InquiryStatus.ACCEPTED, requestDetail = "花束😀", budget = "3000円",
             pickupDate = LocalDate.parse("2026-12-24"), pickupTime = "午前中", version = 2, order = order,
-            followUp = change.followUp,
+            followUp = change.followUp, memo = change.memo, receivedAt = requireNotNull(change.receivedAt),
         )
         assertEquals(after, store.find(saved.id))
 

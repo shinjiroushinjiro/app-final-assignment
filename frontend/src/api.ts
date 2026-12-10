@@ -34,6 +34,7 @@ export interface Inquiry {
   /** こちらから電話する（する と保留を優先） */
   callRequested: boolean
   callMemo: string | null
+  memo: string | null
 }
 
 /** 使う人。 */
@@ -64,6 +65,9 @@ export interface InquiryInput {
   callRequested: boolean
   /** 「電話しない」でも残す */
   callMemo: string
+  memo: string
+  /** 例: 2026-12-10T09:30。直した時だけ送る */
+  receivedAt?: string
 }
 
 /** 画面にそのまま出してよい、短い日本語の文を持つ失敗。 */
@@ -230,6 +234,7 @@ export async function registerInquiry(input: {
   consulting?: boolean
   callRequested?: boolean
   callMemo?: string
+  memo?: string
 }): Promise<Inquiry> {
   const response = await call('/api/inquiries', {
     method: 'POST',
@@ -242,6 +247,7 @@ export async function registerInquiry(input: {
       consulting: input.consulting || undefined,
       callRequested: input.callRequested || undefined,
       callMemo: input.callMemo || undefined,
+      memo: input.memo || undefined,
     }),
   })
   const body: unknown = await response.json().catch(() => null)

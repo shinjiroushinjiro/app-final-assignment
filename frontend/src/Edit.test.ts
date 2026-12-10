@@ -18,7 +18,7 @@ const full = {
 }
 const emptyOrder = {
   receiveWay: '', postalCode: '', prefecture: '', city: '', building: '', paymentMethod: '', paid: false,
-  cardMessage: '', consulting: false, callRequested: false, callMemo: '',
+  cardMessage: '', consulting: false, callRequested: false, callMemo: '', memo: '',
 }
 
 /** 選ぶ欄（select）や、チェックの欄を変える。 */
@@ -186,6 +186,27 @@ describe('画面: 書き足し', () => {
     expect(v.text('call-line')).not.toContain('折り返す')
     expect(v.text('detail')).toContain('折り返す')
     expect(v.has('[data-testid="need-row"]')).toBe(false)
+  })
+
+  it('「書く」でメモの欄が出る。「なし」にすると消えると知らせ、「書く」に戻せば元に戻る。受けた日時は直した時だけ送る', async () => {
+    const v = await openEdit(record({ ...full, memo: '青い花は避ける\n夕方に連絡' }), json(record({ ...full, version: 2 })))
+    const toggle = () => v.get<HTMLSelectElement>('select[name="memoSwitch"]')
+    const area = () => v.element.querySelector<HTMLTextAreaElement>('textarea[name="memo"]')
+    expect(toggle().value).toBe('write')
+    expect(v.text('memo-line')).toContain('青い花は避ける')
+    expect(v.text('memo-line')).not.toContain('夕方に連絡')
+    choose(toggle(), 'none')
+    await v.shown('memo-dropped')
+    expect(area()).toBeNull()
+    choose(toggle(), 'write')
+    await vi.waitFor(() => expect(area()?.value).toBe('青い花は避ける\n夕方に連絡'))
+    expect(v.has('input[name="receivedAt"]')).toBe(false)
+    v.click('fix-received')
+    await vi.waitFor(() => expect(document.activeElement).toBe(v.input('receivedAt')))
+    type(v.input('receivedAt'), '2026-12-01T09:30')
+    v.click('submit')
+    await v.closed()
+    expect(v.sent(1)).toMatchObject({ memo: '青い花は避ける\n夕方に連絡', receivedAt: '2026-12-01T09:30' })
   })
 
   it('一覧と開いた内容に、支払いと受け取り方が出る', async () => {

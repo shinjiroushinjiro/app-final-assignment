@@ -67,9 +67,11 @@ data class Inquiry(
     val receivedBy: String? = null,
     @get:JsonUnwrapped
     val followUp: FollowUp = FollowUp(),
+    val memo: String? = null,
 ) {
     /** 今の中身（完了を取り消す時に、どの状態に戻すかを決める）。 */
-    fun asChange() = InquiryChange(customerName, phone, requestDetail, budget, pickupDate, pickupTime, order, followUp)
+    fun asChange() =
+        InquiryChange(customerName, phone, requestDetail, budget, pickupDate, pickupTime, order, followUp, memo)
 }
 
 /** 完了・取り消しの依頼。画面が持っている版の番号だけを受け取る。 */
@@ -87,6 +89,9 @@ data class InquiryChange(
     val pickupTime: String?,
     val order: OrderDetails = OrderDetails(),
     val followUp: FollowUp = FollowUp(),
+    val memo: String? = null,
+    /** 直した受けた日時。直さない時は null。 */
+    val receivedAt: LocalDateTime? = null,
 ) {
     /** 要件定義書 7・12 章: 電話・相談が無く、メモ以外が全部そろえば受付中、抜けがあれば保留。 */
     fun status(): InquiryStatus = followUp.status() ?: if (
@@ -129,6 +134,9 @@ class InquiryUpdateRequest {
     var consulting: Boolean? = null
     var callRequested: Boolean? = null
     var callMemo: String? = null
+    var memo: String? = null
+    /** 例: 2026-12-10T09:30。直す時だけ届く。 */
+    var receivedAt: String? = null
 }
 
 /** 登録しようとする内容（入力チェックを通った後のもの）。状態と受けた日時は、利用者が決められない。 */
@@ -137,11 +145,12 @@ data class NewInquiry(
     val phone: String,
     val receivedBy: String? = null,
     val followUp: FollowUp = FollowUp(),
+    val memo: String? = null,
 )
 
 /**
  * 画面から届く、登録の依頼。
- * 受け取る項目は name・phone・staffId（使う人の番号）・相談と電話だけ。ほかの項目（status・receivedAt など）が付いてきても読まない。
+ * 受け取る項目は name・phone・staffId（使う人の番号）・相談と電話・メモだけ。ほかの項目（status・receivedAt など）が付いてきても読まない。
  */
 class InquiryRequest {
     var name: String? = null
@@ -150,6 +159,7 @@ class InquiryRequest {
     var consulting: Boolean? = null
     var callRequested: Boolean? = null
     var callMemo: String? = null
+    var memo: String? = null
 }
 
 /** エラーの返事。内部の情報（例外の名前・SQL など）は入れない。 */

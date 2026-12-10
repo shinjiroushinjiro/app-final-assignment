@@ -55,6 +55,10 @@ class InquiryService(
             is ChangeValidationResult.Invalid -> return UpdateResult.Rejected(checked.message)
             is ChangeValidationResult.Valid -> checked.value
         }
+        // まだ受けていない日時にはできない
+        if (change.receivedAt?.isAfter(LocalDateTime.now(clock)) == true) {
+            return UpdateResult.Rejected("受けた日時に、先の日時は入れられません")
+        }
         return rewrite(id, version) { before ->
             store.update(id, version, change, change.statusAfterSave(before.status))
         }

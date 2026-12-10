@@ -52,8 +52,10 @@ describe('登録の欄: 入力の動き', () => {
     phone.focus()
     type(phone, '09000000000')
     expect(press(phone, 'Enter')).toBe(true)
-    const last = document.querySelector<HTMLSelectElement>('select[name="callRequested"]')!
+    const last = document.querySelector<HTMLSelectElement>('select[name="memoSwitch"]')!
     expect(document.activeElement?.getAttribute('name')).toBe('consulting')
+    press(document.activeElement as HTMLElement, 'Enter')
+    expect(document.activeElement?.getAttribute('name')).toBe('callRequested')
     press(document.activeElement as HTMLElement, 'Enter')
     expect(document.activeElement).toBe(last)
     expect(press(last, 'Enter')).toBe(true)

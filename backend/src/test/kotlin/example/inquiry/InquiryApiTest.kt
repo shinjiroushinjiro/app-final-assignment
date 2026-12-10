@@ -37,7 +37,7 @@ class InMemoryInquiryStore : InquiryStore {
         failure?.let { throw it }
         val saved = Inquiry(
             items.size + 1L, new.customerName, new.phone, new.followUp.status() ?: InquiryStatus.ON_HOLD, receivedAt,
-            receivedBy = new.receivedBy, followUp = new.followUp,
+            receivedBy = new.receivedBy, followUp = new.followUp, memo = new.memo,
         )
         items.add(saved)
         return saved
@@ -68,6 +68,8 @@ class InMemoryInquiryStore : InquiryStore {
             version = expectedVersion + 1,
             order = change.order,
             followUp = change.followUp,
+            memo = change.memo,
+            receivedAt = change.receivedAt ?: items[i].receivedAt,
         )
         return true
     }
@@ -477,6 +479,37 @@ class InquiryApiTest {
                 .andExpect(status().isBadRequest)
                 .andExpect(jsonPath("$.message").value(message))
         }
+    }
+
+    @Test
+    fun `メモは保存でき、送らなければ消える。状態は変えない`() {
+        addOne()
+        mockMvc.perform(change(body(1, full + ("memo" to " 青い花は避ける\\n夕方に連絡 "))))
+            .andExpect(jsonPath("$.memo").value("青い花は避ける\n夕方に連絡"))
+            .andExpect(jsonPath("$.status").value("ACCEPTED"))
+        mockMvc.perform(change(body(2, full))).andExpect(jsonPath("$.memo").value(null as String?))
+        mockMvc.perform(change(body(3, full + ("memo" to "あ".repeat(501)))))
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.message").value("メモは 500 文字までです"))
+    }
+
+    @Test
+    fun `受けた日時は直せる。送らなければそのまま。先の日時と形の違う値は断る`() {
+        addOne()
+        mockMvc.perform(change(body(1, full + ("receivedAt" to "2026-12-01T09:30"))))
+            .andExpect(jsonPath("$.receivedAt").value("2026-12-01T09:30:00"))
+        mockMvc.perform(change(body(2, full))).andExpect(jsonPath("$.receivedAt").value("2026-12-01T09:30:00"))
+        for ((value, message) in listOf(
+            "2999-01-01T00:00" to "受けた日時に、先の日時は入れられません",
+            "2026-02-30T10:00" to "受けた日時が正しくありません",
+            "2026-12-01" to "受けた日時が正しくありません",
+            "" to "受けた日時が正しくありません",
+        )) {
+            mockMvc.perform(change(body(3, full + ("receivedAt" to value))))
+                .andExpect(status().isBadRequest)
+                .andExpect(jsonPath("$.message").value(message))
+        }
+        assertEquals(LocalDateTime.parse("2026-12-01T09:30"), store.items.single().receivedAt)
     }
 
     @Test
