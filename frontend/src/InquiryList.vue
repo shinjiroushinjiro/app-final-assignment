@@ -270,12 +270,15 @@ function statusOf(status: InquiryStatus) {
                 class="pickup"
                 data-head="受取日時"
               >
-                <strong
-                  v-if="dueLabel(item, today)"
-                  class="due"
-                  data-testid="due"
-                >{{ dueLabel(item, today) }}</strong>
-                {{ formatPickup(item.pickupDate, item.pickupTime) }}
+                <!-- 期限切れは、日付の上に半透明で重ねる（横に並べると、右の欄との間が空くため） -->
+                <span class="when">
+                  <strong
+                    v-if="dueLabel(item, today)"
+                    :class="['due', { over: dueLabel(item, today) === '期限切れ' }]"
+                    data-testid="due"
+                  >{{ dueLabel(item, today) }}</strong>
+                  {{ formatPickup(item.pickupDate, item.pickupTime) }}
+                </span>
               </td>
               <td
                 data-label="受け取り"
@@ -468,6 +471,9 @@ function statusOf(status: InquiryStatus) {
 .tab { padding: 6px 14px; border-bottom: 0; border-radius: 10px 10px 0 0; background: var(--soft); }
 .tab[aria-pressed="true"] { background: var(--main); border-color: var(--main); color: #fff; font-weight: bold; }
 .due { margin-right: 6px; padding: 1px 8px; border: 2px solid var(--unpaid-text); border-radius: 6px; color: var(--unpaid-text); white-space: nowrap; }
+.when { position: relative; display: inline-block; }
+/* 下の日付が読めるように、地は付けず、文字と枠を半透明にする */
+.due.over { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-6deg); margin: 0; opacity: 0.55; pointer-events: none; }
 .fold td { background: var(--head); padding: 4px 10px; }
 .fold button { border: 0; background: transparent; }
 .list { border: 3px solid var(--main); border-radius: 0 10px 10px 10px; background: var(--panel); min-height: 80px; }
