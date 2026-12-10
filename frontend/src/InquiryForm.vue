@@ -7,6 +7,7 @@ const emit = defineEmits<{
   saved: [inquiry: Inquiry]
   cancel: []
   uncertain: [] // 返事が来ず、保存されたか分からない（押し直さず、一覧を確かめてもらう）
+  abandon: [pending: Promise<unknown>] // 返事を待つ間に閉じた（保存されるかもしれない）
 }>()
 
 const name = ref('')
@@ -17,6 +18,9 @@ const askDiscard = ref(false)
 const nameInput = ref<HTMLInputElement | null>(null)
 const phoneInput = ref<HTMLInputElement | null>(null)
 const keepButton = ref<HTMLButtonElement | null>(null)
+
+let pending: Promise<Inquiry> | null = null // 送って、返事を待っている登録
+let lastInput: HTMLInputElement | null = null // 直前にいた欄（確認を閉じた後に戻る）
 
 // 書きかけ（打ったが、まだ保存していない）
 const dirty = computed(() => name.value !== '' || phone.value !== '')
@@ -36,7 +40,7 @@ function onEnter(event: KeyboardEvent) {
   // Esc: 確認が出ていれば「続ける」に戻り、無ければ、やめる（書きかけがあれば確認が出る）
   if (event.key === 'Escape') {
     event.preventDefault()
-    if (askDiscard.value) askDiscard.value = false
+    if (askDiscard.value) keepEditing()
     else cancel()
     return
   }
@@ -53,7 +57,8 @@ async function submit() {
   saving.value = true
   message.value = ''
   try {
-    emit('saved', await registerInquiry({ name: name.value, phone: phone.value }))
+    pending = registerInquiry({ name: name.value, phone: phone.value })
+    emit('saved', await pending)
   } catch (e) {
     if (e instanceof UncertainError) {
       // 押し直すと二重になるので、閉じて、一覧を確かめてもらう
@@ -64,14 +69,31 @@ async function submit() {
     message.value = e instanceof ApiError ? e.message : MESSAGE_FAILED
     phoneInput.value?.focus()
   } finally {
+    pending = null
     saving.value = false
   }
+}
+
+/** 入力欄を閉じる。返事を待っている間なら、「やめた」とは言えない（保存されるかもしれない）。 */
+function close() {
+  if (pending) emit('abandon', pending)
+  else emit('cancel')
+}
+
+/** 書きかけの確認を閉じて、直前にいた欄へ戻る。 */
+function keepEditing() {
+  askDiscard.value = false
+  void nextTick(() => (lastInput ?? nameInput.value)?.focus())
+}
+
+function rememberInput(event: FocusEvent) {
+  if (event.target instanceof HTMLInputElement) lastInput = event.target
 }
 
 /** やめる。書きかけがあれば、消す前に確かめる。 */
 function cancel() {
   if (!dirty.value) {
-    emit('cancel')
+    close()
     return
   }
   askDiscard.value = true
@@ -87,6 +109,7 @@ function cancel() {
     autocomplete="off"
     @submit.prevent="submit"
     @keydown="onEnter"
+    @focusin="rememberInput"
   >
     <div class="grid">
       <label>
@@ -131,14 +154,14 @@ function cancel() {
         ref="keepButton"
         type="button"
         data-testid="keep"
-        @click="askDiscard = false"
+        @click="keepEditing"
       >
         続ける
       </button>
       <button
         type="button"
         data-testid="drop"
-        @click="emit('cancel')"
+        @click="close"
       >
         書きかけを消してやめる
       </button>

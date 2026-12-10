@@ -25,8 +25,12 @@ function openForm() {
 async function load() {
   loading.value = true
   listError.value = ''
+  const known = new Set(items.value.map((item) => item.id))
   try {
-    items.value = await fetchInquiries()
+    const fresh = await fetchInquiries()
+    // 読んでいる間に登録した行は、古い一覧に無くても残す
+    const added = items.value.filter((item) => !known.has(item.id) && !fresh.some((f) => f.id === item.id))
+    items.value = [...added, ...fresh]
   } catch (e) {
     // 理由は短い日本語だけ。内部の情報は出さない
     listError.value = e instanceof ApiError ? e.message : MESSAGE_FAILED
@@ -48,6 +52,15 @@ function onSaved(inquiry: Inquiry) {
 async function onUncertain() {
   notice.value = MESSAGE_UNCERTAIN
   closeForm()
+  await load()
+}
+
+/** 返事を待つ間に閉じた。返事（成功でも失敗でも）の後に読み直す。先に読むと、保存の前の一覧になる。 */
+async function onAbandon(pending: Promise<unknown>) {
+  notice.value = MESSAGE_UNCERTAIN
+  loading.value = true
+  closeForm()
+  await pending.catch(() => {}) // 結果は、読み直した一覧で確かめる
   await load()
 }
 </script>
@@ -101,6 +114,7 @@ async function onUncertain() {
         @saved="onSaved"
         @cancel="closeForm"
         @uncertain="onUncertain"
+        @abandon="onAbandon"
       />
 
       <InquiryList
