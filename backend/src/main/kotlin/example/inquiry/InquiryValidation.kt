@@ -175,7 +175,10 @@ object InquiryValidation {
         if (phone.isEmpty()) return "電話番号を入力してください"
         if (phone.length > PHONE_MAX) return "電話番号が長すぎます"
         if (!phonePattern.matches(phone)) return "電話番号は、数字とハイフンだけで入力してください"
-        val digits = phone.count { it != '-' }
+        // 国内の番号は 0 で始まる。打ち間違い（9999… など）を保存しない
+        val numbers = phone.replace("-", "")
+        if (numbers.isNotEmpty() && !numbers.startsWith("0")) return "電話番号は、0 で始まる番号を入力してください"
+        val digits = numbers.length
         if (digits < DIGITS_MIN || digits > DIGITS_MAX) return "電話番号の数字は、10〜11 けたで入力してください"
         return null
     }

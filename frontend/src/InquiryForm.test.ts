@@ -144,6 +144,15 @@ describe('登録の欄: 入力の動き', () => {
     expect(phone.value).toBe('09012345678999')
   })
 
+  it('0 で始まらない番号は、打っている時に知らせる', async () => {
+    const { view, phone } = open()
+    type(phone, '999')
+    await vi.waitFor(() => expect(view.element.querySelector('[data-testid="phone-start"]')).not.toBeNull())
+    type(phone, '')
+    type(phone, '090')
+    await vi.waitFor(() => expect(view.element.querySelector('[data-testid="phone-start"]')).toBeNull())
+  })
+
   it('欄の長さの上限を付けている（名前 10・電話番号 20）', () => {
     const { name, phone } = open()
     expect(name.maxLength).toBe(10)

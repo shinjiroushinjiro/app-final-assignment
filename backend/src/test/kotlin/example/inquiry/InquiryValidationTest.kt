@@ -74,6 +74,13 @@ class InquiryValidationTest {
     }
 
     @Test
+    fun `0 で始まらない電話番号は断る`() {
+        for (phone in listOf("99999999999", "999-9999-9999", "1234567890", "-1234567890")) {
+            assertEquals("電話番号は、0 で始まる番号を入力してください", invalidMessage(null, phone), phone)
+        }
+    }
+
+    @Test
     fun `お客様の名前は 10 文字まで`() {
         valid("あ".repeat(10), "09000000000")
         assertEquals("お名前は 10 文字までです", invalidMessage("あ".repeat(11), "09000000000"))

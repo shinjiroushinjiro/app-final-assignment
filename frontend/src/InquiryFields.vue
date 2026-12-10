@@ -26,6 +26,12 @@ function oneLine() {
   values.value.requestDetail = values.value.requestDetail.replace(/[\r\n]+/g, ' ')
 }
 
+// 打っている時に気づけるように（断るのは裏側）
+const badStart = computed(() => {
+  const digits = toHalfWidth(values.value.phone).replace(/-/g, '').trim()
+  return digits !== '' && !digits.startsWith('0')
+})
+
 function fixPhone() {
   values.value.phone = formatPhone(values.value.phone)
 }
@@ -95,6 +101,11 @@ defineExpose({ prepare })
           @compositionend="onPhone"
           @change="fixPhone"
         >
+        <span
+          v-if="badStart"
+          class="warn"
+          data-testid="phone-start"
+        >電話番号は 0 で始まります（このままでは保存できません）</span>
       </label>
       <slot name="candidates" />
     </div>
