@@ -1,0 +1,21 @@
+[Unit]
+Description=inquiry backend (Spring Boot)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=inquiry
+Group=inquiry
+WorkingDirectory=/opt/inquiry
+# パスワードと接続先。setup.sh がサーバーの上で作る（root だけが読める）
+EnvironmentFile=/etc/inquiry/inquiry.env
+ExecStart=/usr/bin/java -Xmx256m -jar /opt/inquiry/inquiry.jar
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
