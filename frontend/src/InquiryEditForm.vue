@@ -434,20 +434,21 @@ defineExpose({ requestClose })
         >
           <p>書きかけがあります。やめると、打った内容は消えます。</p>
           <button
-            ref="keepButton"
-            type="button"
-            data-testid="keep"
-            @click="keepEditing"
-          >
-            続ける
-          </button>
-          <button
             type="button"
             class="drop"
             data-testid="drop"
             @click="close"
           >
             書きかけを消してやめる
+          </button>
+          <!-- 「続ける」は「やめる」の真上（同じ所を続けて押しても、消えない） -->
+          <button
+            ref="keepButton"
+            type="button"
+            data-testid="keep"
+            @click="keepEditing"
+          >
+            続ける
           </button>
         </div>
         <button
@@ -488,6 +489,6 @@ defineExpose({ requestClose })
 .cancel, .drop { background: #fbdce8; border-color: #e5a3bd; }
 .consult { background: var(--consult); font-weight: bold; }
 .consult.now { border: 3px solid var(--main); }
-.discard { position: absolute; z-index: 7; right: 0; bottom: calc(100% + 10px); width: 26em; max-width: 80vw; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 14px; background: var(--panel); border: 2px solid var(--main); border-radius: 14px; box-shadow: 0 8px 22px rgb(0 0 0 / 22%); }
+.discard { position: absolute; z-index: 7; right: -16px; bottom: calc(100% + 10px); width: 26em; max-width: 80vw; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 14px; background: var(--panel); border: 2px solid var(--main); border-radius: 14px; box-shadow: 0 8px 22px rgb(0 0 0 / 22%); }
 .discard p { flex-basis: 100%; margin: 0; }
 </style>
