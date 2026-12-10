@@ -61,6 +61,9 @@ class JdbcInquiryStore(private val jdbc: JdbcClient) : InquiryStore {
         jdbc.sql(
             "UPDATE inquiries SET customer_name = :name, phone = :phone, request_detail = :detail, " +
                 "budget = :budget, pickup_date = :date, pickup_time = :time, " +
+                "receive_way = :way, postal_code = :postal, prefecture = :prefecture, city = :city, " +
+                "building = :building, payment_method = :method, paid = :paid, card_message = :card, " +
+                "no_card = :noCard, " +
                 "status = CASE WHEN status IN ('CONSULTING', 'DONE') THEN status ELSE :status END, " +
                 "version = version + 1 " +
                 "WHERE id = :id AND version = :version",
@@ -71,6 +74,15 @@ class JdbcInquiryStore(private val jdbc: JdbcClient) : InquiryStore {
             .param("budget", change.budget)
             .param("date", change.pickupDate)
             .param("time", change.pickupTime)
+            .param("way", change.order.receiveWay?.name)
+            .param("postal", change.order.postalCode)
+            .param("prefecture", change.order.prefecture)
+            .param("city", change.order.city)
+            .param("building", change.order.building)
+            .param("method", change.order.paymentMethod?.name)
+            .param("paid", change.order.paid)
+            .param("card", change.order.cardMessage)
+            .param("noCard", change.order.noCard)
             .param("status", status.name)
             .param("id", id)
             .param("version", expectedVersion)
@@ -87,10 +99,22 @@ class JdbcInquiryStore(private val jdbc: JdbcClient) : InquiryStore {
         pickupDate = rs.getObject("pickup_date", LocalDate::class.java),
         pickupTime = rs.getString("pickup_time"),
         version = rs.getInt("version"),
+        order = OrderDetails(
+            receiveWay = rs.getString("receive_way")?.let { ReceiveWay.valueOf(it) },
+            postalCode = rs.getString("postal_code"),
+            prefecture = rs.getString("prefecture"),
+            city = rs.getString("city"),
+            building = rs.getString("building"),
+            paymentMethod = rs.getString("payment_method")?.let { PaymentMethod.valueOf(it) },
+            paid = rs.getBoolean("paid"),
+            cardMessage = rs.getString("card_message"),
+            noCard = rs.getBoolean("no_card"),
+        ),
     )
 
     private companion object {
         const val SELECT = "SELECT id, customer_name, phone, status, received_at, " +
-            "request_detail, budget, pickup_date, pickup_time, version FROM inquiries"
+            "request_detail, budget, pickup_date, pickup_time, version, receive_way, postal_code, prefecture, " +
+            "city, building, payment_method, paid, card_message, no_card FROM inquiries"
     }
 }

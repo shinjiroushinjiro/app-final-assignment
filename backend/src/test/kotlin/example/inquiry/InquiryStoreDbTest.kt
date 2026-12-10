@@ -139,12 +139,16 @@ class InquiryStoreDbTest {
     fun `書き足しは本物の DB に残る。古い版の番号と無い番号では、何も変わらない`() {
         val saved = store.add(NewInquiry(null, "09000000000"), LocalDateTime.parse("2026-12-09T21:30:00"))
         assertEquals(saved, store.find(saved.id))
-        val change = InquiryChange("花子", "09000000000", "花束😀", "3000円", LocalDate.parse("2026-12-24"), "午前中")
+        val order = OrderDetails(
+            ReceiveWay.DELIVERY, "000-0000", "架空県", "架空市見本町1-1", "見本ビル", PaymentMethod.QR,
+            paid = true, cardMessage = "おめでとう😀",
+        )
+        val change = InquiryChange("花子", "09000000000", "花束😀", "3000円", LocalDate.parse("2026-12-24"), "午前中", order)
 
         assertTrue(store.update(saved.id, 1, change, change.status()))
         val after = saved.copy(
             customerName = "花子", status = InquiryStatus.ACCEPTED, requestDetail = "花束😀", budget = "3000円",
-            pickupDate = LocalDate.parse("2026-12-24"), pickupTime = "午前中", version = 2,
+            pickupDate = LocalDate.parse("2026-12-24"), pickupTime = "午前中", version = 2, order = order,
         )
         assertEquals(after, store.find(saved.id))
 

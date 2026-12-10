@@ -63,6 +63,7 @@ class InMemoryInquiryStore : InquiryStore {
             pickupDate = change.pickupDate,
             pickupTime = change.pickupTime,
             version = expectedVersion + 1,
+            order = change.order,
         )
         return true
     }
@@ -278,7 +279,61 @@ class InquiryApiTest {
         "budget" to "3000円くらい",
         "pickupDate" to "2026-12-24",
         "pickupTime" to "午前中",
+        "receiveWay" to "VISIT",
+        "paymentMethod" to "CASH",
+        "cardMessage" to "おめでとう",
     )
+
+    private val delivery = full + mapOf("receiveWay" to "DELIVERY", "prefecture" to "架空県", "city" to "架空市見本町1-1")
+
+    @Test
+    fun `配達は、都道府県と市区町村がそろうと受付中。郵便番号と建物名は無くてもよい`() {
+        addOne()
+        mockMvc.perform(change(body(1, delivery)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.status").value("ACCEPTED"))
+            .andExpect(jsonPath("$.receiveWay").value("DELIVERY"))
+            .andExpect(jsonPath("$.city").value("架空市見本町1-1"))
+            .andExpect(jsonPath("$.paid").value(false))
+        mockMvc.perform(change(body(2, delivery - "prefecture"))).andExpect(jsonPath("$.status").value("ON_HOLD"))
+        mockMvc.perform(change(body(3, delivery - "city"))).andExpect(jsonPath("$.status").value("ON_HOLD"))
+    }
+
+    @Test
+    fun `来店に変えると、届け先は残さない。カードなしでも受付中になれる`() {
+        addOne()
+        mockMvc.perform(change(body(1, delivery + ("postalCode" to "000-0000"))))
+            .andExpect(jsonPath("$.postalCode").value("000-0000"))
+        val visit = body(2, delivery - "cardMessage" + ("receiveWay" to "VISIT")).dropLast(1) + ""","noCard":true,"paid":true}"""
+        mockMvc.perform(change(visit))
+            .andExpect(jsonPath("$.status").value("ACCEPTED"))
+            .andExpect(jsonPath("$.noCard").value(true))
+            .andExpect(jsonPath("$.paid").value(true))
+            .andExpect(jsonPath("$.prefecture").value(null as String?))
+            .andExpect(jsonPath("$.city").value(null as String?))
+            .andExpect(jsonPath("$.postalCode").value(null as String?))
+    }
+
+    @Test
+    fun `注文の中身の入力が不正なら 400 で、何も変えない`() {
+        val before = addOne()
+        val cases = listOf(
+            body(1, full + ("receiveWay" to "POST")) to "受け取り方が正しくありません",
+            body(1, full + ("paymentMethod" to "CARD")) to "支払い方法が正しくありません",
+            body(1, full + ("cardMessage" to "あ".repeat(101))) to "カードの文面は 100 文字までです",
+            body(1, full).dropLast(1) + ""","noCard":true}""" to "カードの文面か「カードなし」の、どちらかにしてください",
+            body(1, delivery + ("postalCode" to "12345")) to "郵便番号は、7 けたの数字で入力してください",
+            body(1, delivery + ("prefecture" to "あ".repeat(11))) to "都道府県は 10 文字までです",
+            body(1, delivery + ("city" to "あ".repeat(101))) to "市区町村と番地は 100 文字までです",
+            body(1, delivery + ("building" to "あ".repeat(101))) to "建物名は 100 文字までです",
+        )
+        for ((sent, message) in cases) {
+            mockMvc.perform(change(sent))
+                .andExpect(status().isBadRequest)
+                .andExpect(jsonPath("$.message").value(message))
+        }
+        assertEquals(before, store.items.single())
+    }
 
     private fun body(version: Int, fields: Map<String, String>) =
         (listOf("\"version\":$version") + fields.map { (k, v) -> "\"$k\":\"$v\"" }).joinToString(",", "{", "}")
@@ -298,7 +353,7 @@ class InquiryApiTest {
     fun `どれか 1 つでも欠けると保留。受付中の欄を消せば、保留に戻る`() {
         addOne()
         var version = 1
-        for (missing in listOf("name", "requestDetail", "budget", "pickupDate", "pickupTime")) {
+        for (missing in listOf("name", "requestDetail", "budget", "pickupDate", "pickupTime", "receiveWay", "paymentMethod", "cardMessage")) {
             mockMvc.perform(change(body(version++, full)))
                 .andExpect(jsonPath("$.status").value("ACCEPTED"))
             mockMvc.perform(change(body(version++, full - missing)))
