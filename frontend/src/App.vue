@@ -100,8 +100,12 @@ async function onStatus(inquiry: Inquiry, action: StatusAction) {
     if (stale || e instanceof GoneError || e instanceof UncertainError) await load()
   } finally {
     busyId.value = null
-    // 押したボタンは消えることがあるので、行にカーソルを戻す
-    void nextTick(() => list.value?.focusRow(inquiry.id))
+    // 押したボタンは消えることがあるので、行にカーソルを戻す。
+    // ただし、返事を待つ間に登録や編集の欄に移っていたら、奪わない（打っている途中の文字が失われる）
+    void nextTick(() => {
+      const active = document.activeElement
+      if (!active || active === document.body || active.closest('table')) list.value?.focusRow(inquiry.id)
+    })
   }
 }
 
