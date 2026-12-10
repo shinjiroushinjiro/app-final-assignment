@@ -11,8 +11,8 @@ mock_provider "aws" {
 }
 
 variables {
-  my_ip          = "203.0.113.10" # 説明用のダミー
-  ssh_public_key = "ssh-ed25519 AAAAdummy"
+  my_ip           = "203.0.113.10" # 説明用のダミー
+  public_key_path = "testdata/dummy.pub"
 }
 
 run "entrances_and_size" {

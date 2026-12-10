@@ -32,13 +32,15 @@ variable "my_ip" {
   }
 }
 
-variable "ssh_public_key" {
-  description = "SSH の公開鍵（.pub の中身の 1 行）。秘密鍵は書かない"
+# 公開鍵（.pub）を terraform/ に ssh.pub という名前で写しておく（Git に入れない）。秘密鍵は写さない
+variable "public_key_path" {
+  description = "SSH の公開鍵のファイル（.pub）の場所"
   type        = string
+  default     = "ssh.pub"
 
   validation {
-    condition     = startswith(var.ssh_public_key, "ssh-ed25519 ")
-    error_message = "公開鍵（ssh-ed25519 で始まる 1 行）を書きます。"
+    condition     = endswith(var.public_key_path, ".pub")
+    error_message = "公開鍵（.pub）を指定します。秘密鍵は指定しません。"
   }
 }
 
@@ -108,7 +110,14 @@ resource "aws_vpc_security_group_egress_rule" "all" {
 # --- サーバー（画面と裏側を同じ 1 台に置く） ---
 resource "aws_key_pair" "main" {
   key_name   = "inquiry"
-  public_key = var.ssh_public_key
+  public_key = trimspace(file(var.public_key_path))
+
+  lifecycle {
+    precondition {
+      condition     = startswith(file(var.public_key_path), "ssh-ed25519 ")
+      error_message = "ssh-ed25519 の公開鍵のファイルを指定します。"
+    }
+  }
 }
 
 resource "aws_instance" "web" {
