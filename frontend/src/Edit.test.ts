@@ -35,8 +35,8 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-/** 一覧を出して、1 件目を開き、編集の欄を出す。replies は、一覧の後の返事（順番どおり）。 */
-async function openEdit(item = record(), ...replies: (Response | Error | Promise<Response>)[]) {
+/** 一覧を出して、1 件目を開く。replies は、一覧の後の返事（順番どおり）。 */
+async function openList(item = record(), ...replies: (Response | Error | Promise<Response>)[]) {
   const fetchMock = vi.fn().mockResolvedValueOnce(json([item]))
   for (const reply of replies) {
     fetchMock.mockImplementationOnce(() => (reply instanceof Error ? Promise.reject(reply) : Promise.resolve(reply)))
@@ -50,15 +50,24 @@ async function openEdit(item = record(), ...replies: (Response | Error | Promise
   await vi.waitFor(() => get('[data-testid="row"]'))
   get('[data-testid="row"]').click()
   await vi.waitFor(() => get('[data-testid="edit"]'))
-  get('[data-testid="edit"]').click()
-  await vi.waitFor(() => get('form'))
   const input = (name: string) => get<HTMLInputElement>(`input[name="${name}"]`)
   const click = (testid: string) => get(`[data-testid="${testid}"]`).click()
   const text = (testid: string) => get(`[data-testid="${testid}"]`).textContent ?? ''
   const sent = (call: number) => JSON.parse(fetchMock.mock.calls[call][1].body as string)
   const closed = () => vi.waitFor(() => expect(has('form')).toBe(false))
   const shown = (testid: string) => vi.waitFor(() => get(`[data-testid="${testid}"]`))
-  return { element, fetchMock, get, has, input, click, text, sent, closed, shown }
+  /** 裏側に送った依頼（行き先・方法・中身）。 */
+  const requests = () => fetchMock.mock.calls.map(([url, init]) =>
+    ({ url, method: init.method, body: init.body ? JSON.parse(init.body as string) : undefined }))
+  return { element, fetchMock, get, has, input, click, text, sent, closed, shown, requests }
+}
+
+/** [openList] の後、編集の欄を出す。 */
+async function openEdit(item = record(), ...replies: (Response | Error | Promise<Response>)[]) {
+  const view = await openList(item, ...replies)
+  view.get('[data-testid="edit"]').click()
+  await vi.waitFor(() => view.get('form'))
+  return view
 }
 
 describe('画面: 書き足し', () => {
@@ -135,6 +144,49 @@ describe('画面: 書き足し', () => {
     expect(v.text('detail')).toContain('来店')
     expect(v.text('detail')).toContain('現金')
     expect(v.text('detail')).not.toContain('お届け先')
+  })
+
+  const accepted = { ...full, status: 'ACCEPTED' as const }
+
+  it('受付中は、支払いで完了ボタンの言葉が変わる。押すと版の番号を送り、返事の状態になる', async () => {
+    const v = await openList(record(accepted), json(record({ ...accepted, status: 'UNPAID', version: 2 })))
+    expect(v.text('complete').trim()).toBe('完了（未支払い）')
+    v.click('complete')
+    await v.shown('unpaid-note')
+    expect(v.requests()[1]).toEqual({ url: '/api/inquiries/1/complete', method: 'POST', body: { version: 1 } })
+    expect(v.has('[data-testid="complete"]')).toBe(false)
+    expect(v.has('[data-testid="reopen"]')).toBe(true)
+  })
+
+  it('完了は取り消せる。保留の行には、完了のボタンを出さない', async () => {
+    const v = await openList(record({ ...accepted, status: 'DONE', paid: true }), json(record({ version: 2 })))
+    v.click('reopen')
+    await vi.waitFor(() => expect(v.has('[data-testid="reopen"]')).toBe(false))
+    expect(v.requests()[1].url).toBe('/api/inquiries/1/reopen')
+    expect(v.has('[data-testid="complete"]')).toBe(false)
+  })
+
+  it('完了が古い内容で断られたら、一覧を読み直して知らせる', async () => {
+    const latest = record({ ...accepted, paid: true, version: 2 })
+    const v = await openList(record(accepted), json({ message: 'ほかで変更されています' }, 409), json([latest]))
+    v.click('complete')
+    await v.shown('notice')
+    expect(v.text('notice')).toContain('できませんでした')
+    await vi.waitFor(() => expect(v.text('complete').trim()).toBe('完了'))
+  })
+
+  it('完了の返事が来なければ、分からないと知らせて読み直す', async () => {
+    const v = await openList(record(accepted), new TypeError('切れた'), json([record(accepted)]))
+    v.click('complete')
+    await v.shown('notice')
+    expect(v.text('notice')).toContain('保存できたか分かりません')
+  })
+
+  it('完了した記録の支払いを「まだ」にすると、未払いになると先に知らせる', async () => {
+    const v = await openEdit(record({ ...accepted, status: 'DONE', paid: true }))
+    expect(v.text('need')).toContain('「完了」のまま')
+    choose(v.get<HTMLSelectElement>('select[name="paid"]'), 'false')
+    await vi.waitFor(() => expect(v.text('need')).toContain('「未払い」になります'))
   })
 
   it('入力を断られたら、理由を出して、打った内容を残す。直して保存し直せる', async () => {

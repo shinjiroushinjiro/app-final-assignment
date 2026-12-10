@@ -68,6 +68,14 @@ class InMemoryInquiryStore : InquiryStore {
         return true
     }
 
+    override fun changeStatus(id: Long, expectedVersion: Int, status: InquiryStatus): Boolean {
+        failure?.let { throw it }
+        val i = items.indexOfFirst { it.id == id && it.version == expectedVersion }
+        if (i < 0) return false
+        items[i] = items[i].copy(status = status, version = expectedVersion + 1)
+        return true
+    }
+
     private fun sortedNewestFirst(limit: Int): List<Inquiry> =
         items.sortedWith(compareByDescending<Inquiry> { it.receivedAt }.thenByDescending { it.id }).take(limit)
 }
@@ -285,6 +293,80 @@ class InquiryApiTest {
     )
 
     private val delivery = full + mapOf("receiveWay" to "DELIVERY", "prefecture" to "架空県", "city" to "架空市見本町1-1")
+
+    private fun press(action: String, version: Int?, id: Long = 1, origin: String = "http://127.0.0.1:5173") =
+        post("/api/inquiries/$id/$action")
+            .header("Host", "127.0.0.1:8080")
+            .header("Origin", origin)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(if (version == null) "{}" else """{"version":$version}""")
+
+    /** 受付中の記録を 1 件作る（版の番号は 2）。 */
+    private fun accepted(paid: Boolean) {
+        addOne()
+        val sent = if (paid) body(1, full).dropLast(1) + ""","paid":true}""" else body(1, full)
+        mockMvc.perform(change(sent)).andExpect(jsonPath("$.status").value("ACCEPTED"))
+    }
+
+    @Test
+    fun `支払い済みで完了を押すと完了。取り消すと受付中に戻る`() {
+        accepted(paid = true)
+        mockMvc.perform(press("complete", 2))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.status").value("DONE"))
+            .andExpect(jsonPath("$.version").value(3))
+        mockMvc.perform(press("reopen", 3))
+            .andExpect(jsonPath("$.status").value("ACCEPTED"))
+            .andExpect(jsonPath("$.version").value(4))
+    }
+
+    @Test
+    fun `未払いで完了を押すと未払い。支払いを済みにして保存すると受付中に戻る`() {
+        accepted(paid = false)
+        mockMvc.perform(press("complete", 2)).andExpect(jsonPath("$.status").value("UNPAID"))
+        // 支払いが「まだ」のまま書き足しても、未払いのまま
+        mockMvc.perform(change(body(3, full))).andExpect(jsonPath("$.status").value("UNPAID"))
+        mockMvc.perform(change(body(4, full).dropLast(1) + ""","paid":true}"""))
+            .andExpect(jsonPath("$.status").value("ACCEPTED"))
+    }
+
+    @Test
+    fun `完了の後に支払いを「まだ」にすると未払い。済みのままなら完了のまま`() {
+        accepted(paid = true)
+        mockMvc.perform(press("complete", 2)).andExpect(jsonPath("$.status").value("DONE"))
+        val paid = body(3, full - "budget").dropLast(1) + ""","paid":true}"""
+        mockMvc.perform(change(paid)).andExpect(jsonPath("$.status").value("DONE"))
+        mockMvc.perform(change(body(4, full))).andExpect(jsonPath("$.status").value("UNPAID"))
+        // 取り消すと、中身で決まる（そろっていれば受付中）
+        mockMvc.perform(press("reopen", 5)).andExpect(jsonPath("$.status").value("ACCEPTED"))
+    }
+
+    @Test
+    fun `相談中は、書き足しても状態が変わらない`() {
+        addOne()
+        store.items[0] = store.items[0].copy(status = InquiryStatus.CONSULTING)
+        mockMvc.perform(change(body(1, full))).andExpect(jsonPath("$.status").value("CONSULTING"))
+    }
+
+    @Test
+    fun `完了と取り消しは、状態が合わない時・古い版・無い記録・版なしを断り、何も変えない`() {
+        val before = addOne() // 保留
+        val cases = listOf(
+            Triple(press("complete", 1), 400, "この状態では、完了にできません"),
+            Triple(press("reopen", 1), 400, "この状態では、取り消せません"),
+            Triple(press("complete", 9), 409, "ほかで変更されています。読み直してください"),
+            Triple(press("reopen", 9), 409, "ほかで変更されています。読み直してください"),
+            Triple(press("complete", 1, id = 99), 404, "この記録は削除されています"),
+            Triple(press("complete", null), 400, "送られた内容を読み取れませんでした"),
+        )
+        for ((request, code, message) in cases) {
+            mockMvc.perform(request)
+                .andExpect(status().`is`(code))
+                .andExpect(jsonPath("$.message").value(message))
+        }
+        mockMvc.perform(press("complete", 1, origin = "http://evil.example")).andExpect(status().isForbidden)
+        assertEquals(before, store.items.single())
+    }
 
     @Test
     fun `配達は、都道府県と市区町村がそろうと受付中。郵便番号と建物名は無くてもよい`() {

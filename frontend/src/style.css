@@ -13,6 +13,7 @@
   --consult: #e6dcf5; /* 相談中 */
   --accept: #d8ebf7; /* 受付中 */
   --done: #e6e6e6; /* 完了 */
+  --unpaid: #ffd6d6; /* 未払い */
   --unpaid-text: #a31515;
   --size: 17px;
 }
