@@ -233,6 +233,7 @@ class AuthApiTest {
         assertEquals("12h", environment.getProperty("server.servlet.session.timeout"))
         assertEquals("true", environment.getProperty("server.servlet.session.cookie.http-only"))
         assertEquals("strict", environment.getProperty("server.servlet.session.cookie.same-site"))
+        assertEquals("12h", environment.getProperty("server.servlet.session.cookie.max-age"))
     }
 
     private companion object {
