@@ -177,6 +177,9 @@ class AuthApiTest {
             setupBody("a".repeat(73)) to "パスワードが長すぎます（半角で 72 文字まで）",
             setupBody(PASSWORD, PASSWORD + "x") to "2 回の入力が合いません",
             "{}" to "パスワードは 12 文字以上にしてください",
+            setupBody("ぱすわーどぱすわーど12") to "半角の英数字と記号で入力してください",
+            setupBody("ｐａｓｓｗｏｒｄ１２３４") to "半角の英数字と記号で入力してください",
+            setupBody("ﾊﾟｽﾜｰﾄﾞpassword") to "半角の英数字と記号で入力してください",
         )
         for ((body, message) in cases) {
             send("/api/setup", body).andExpect(status().isBadRequest).andExpect(jsonPath("$.message").value(message))

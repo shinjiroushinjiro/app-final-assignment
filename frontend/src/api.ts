@@ -53,8 +53,8 @@ export interface InquiryInput {
   building: string
   paymentMethod: string
   paid: boolean
+  /** 空は「カードなし」 */
   cardMessage: string
-  noCard: boolean
 }
 
 /** 画面にそのまま出してよい、短い日本語の文を持つ失敗。 */

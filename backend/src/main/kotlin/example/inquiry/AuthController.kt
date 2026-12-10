@@ -60,6 +60,8 @@ class AuthController(
         if (store.find() != null) return alreadySet()
         val password = request.password.orEmpty()
         val message = when {
+            // 半角の英数字・記号・空白だけ（入力の切り替え忘れで、ログインできなくならないように）
+            password.any { it !in ' '..'~' } -> "半角の英数字と記号で入力してください"
             password.isBlank() || password.codePointCount(0, password.length) < MIN_LENGTH ->
                 "パスワードは $MIN_LENGTH 文字以上にしてください"
             tooLong(password) -> "パスワードが長すぎます（半角で $MAX_BYTES 文字まで）"

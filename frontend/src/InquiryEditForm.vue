@@ -5,6 +5,7 @@ import {
   ApiError, fetchInquiries, GoneError, MESSAGE_FAILED, StaleError, UncertainError, updateInquiry,
   type Inquiry, type InquiryInput,
 } from './api'
+import CardField from './CardField.vue'
 import TimePicker from './TimePicker.vue'
 import { METHOD_LABELS, missingFields, todayInJapan, toHalfWidth, WAY_LABELS } from './text'
 
@@ -19,14 +20,14 @@ const emit = defineEmits<{
 const LABELS: Record<keyof InquiryInput, string> = {
   name: 'お名前', phone: '電話番号', requestDetail: '用件', budget: '予算', pickupDate: '受取日', pickupTime: '受取の時刻',
   receiveWay: '受け取り方', postalCode: '郵便番号', prefecture: '都道府県', city: '市区町村と番地', building: '建物名',
-  paymentMethod: '支払い方法', paid: '支払い', cardMessage: 'カードの文面', noCard: 'カードなし',
+  paymentMethod: '支払い方法', paid: '支払い', cardMessage: 'メッセージカード',
 }
 const KEYS = Object.keys(LABELS) as (keyof InquiryInput)[]
 
 /** 保存されていた値を、画面の言葉にする。 */
 function shown(key: keyof InquiryInput, value: string | boolean): string {
   if (key === 'paid') return value ? '済み' : 'まだ'
-  if (key === 'noCard') return value ? 'はい' : 'いいえ'
+  if (key === 'cardMessage') return String(value) || 'カードなし'
   if (key === 'receiveWay') return WAY_LABELS[String(value)] ?? '空'
   if (key === 'paymentMethod') return METHOD_LABELS[String(value)] ?? '空'
   return String(value) || '空'
@@ -48,7 +49,6 @@ function valuesOf(item: Inquiry): InquiryInput {
     paymentMethod: item.paymentMethod ?? '',
     paid: item.paid ?? false,
     cardMessage: item.cardMessage ?? '',
-    noCard: item.noCard ?? false,
   }
 }
 
@@ -97,7 +97,7 @@ const inputs = () =>
 const FIELD_OF: Record<string, string> = {
   お名前: '[name="name"]', 用件: '[name="requestDetail"]', 予算: '[name="budget"]', 受取日: '[name="pickupDate"]',
   受取の時刻: '[data-testid="slot"]', 受け取り方: '[name="receiveWay"]', 都道府県: '[name="prefecture"]',
-  市区町村と番地: '[name="city"]', 支払い方法: '[name="paymentMethod"]', カード: '[name="cardMessage"]',
+  市区町村と番地: '[name="city"]', 支払い方法: '[name="paymentMethod"]',
 }
 
 /** 開いたら、次に埋める欄にカーソルを置く。全部あれば、お名前。 */
@@ -404,27 +404,7 @@ defineExpose({ requestClose })
           <option :value="true">済み</option>
         </select>
       </label>
-      <div>
-        <label>
-          <span>カードの文面</span>
-          <input
-            v-model="values.cardMessage"
-            name="cardMessage"
-            maxlength="100"
-            :disabled="values.noCard"
-          >
-        </label>
-        <!-- 打った文面が黙って消えないように、文面がある間は「カードなし」を選べない -->
-        <label class="check">
-          <input
-            v-model="values.noCard"
-            type="checkbox"
-            name="noCard"
-            :disabled="values.cardMessage !== '' && !values.noCard"
-          >
-          カードなし
-        </label>
-      </div>
+      <CardField v-model="values.cardMessage" />
     </fieldset>
 
     <p
@@ -515,8 +495,6 @@ label > span:first-child { display: block; margin-bottom: 4px; font-size: 0.85em
 .wide, .address { grid-column: 1 / -1; }
 .address { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px 14px; padding: 12px 14px 14px; border: 1px solid var(--button-line); border-radius: 14px; background: var(--soft); }
 .address .caption { grid-column: 1 / -1; font-weight: bold; }
-.check { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
-.check input { width: 20px; height: 20px; min-height: 0; }
 @media (max-width: 700px) { .address { grid-template-columns: 1fr; } }
 @media (max-width: 700px) { .grid { grid-template-columns: 1fr; } }
 </style>

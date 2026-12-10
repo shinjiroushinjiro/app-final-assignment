@@ -108,16 +108,15 @@ object InquiryValidation {
 
         val card = request.cardMessage?.trim().orEmpty()
         val noCard = request.noCard == true
-        textError("カードの文面", card, CARD_MAX)?.let { return OrderResult.Invalid(it) }
+        textError("メッセージカード", card, CARD_MAX)?.let { return OrderResult.Invalid(it) }
         // 打った文面が黙って消えないように、両方は受け付けない
-        if (noCard && card.isNotEmpty()) return OrderResult.Invalid("カードの文面か「カードなし」の、どちらかにしてください")
+        if (noCard && card.isNotEmpty()) return OrderResult.Invalid("メッセージカードか「カードなし」の、どちらかにしてください")
 
         val base = OrderDetails(
             receiveWay = receiveWay,
             paymentMethod = paymentMethod,
             paid = request.paid == true,
             cardMessage = card.ifEmpty { null },
-            noCard = noCard,
         )
         // 届け先は、配達の時だけ持つ（要らない住所を残さない）
         if (receiveWay != ReceiveWay.DELIVERY) return OrderResult.Valid(base)
