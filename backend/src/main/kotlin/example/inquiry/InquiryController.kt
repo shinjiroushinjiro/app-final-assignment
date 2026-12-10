@@ -10,8 +10,10 @@ import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
+import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
@@ -50,6 +52,21 @@ class InquiryController(private val service: InquiryService) {
     @PostMapping("/{id}/reopen", consumes = [MediaType.APPLICATION_JSON_VALUE])
     fun reopen(@PathVariable id: Long, @RequestBody request: VersionRequest): ResponseEntity<Any> =
         respond(service.reopen(id, request))
+
+    /** 注文の取りやめ。 */
+    @PostMapping("/{id}/cancel", consumes = [MediaType.APPLICATION_JSON_VALUE])
+    fun cancel(@PathVariable id: Long, @RequestBody request: VersionRequest): ResponseEntity<Any> =
+        respond(service.cancel(id, request))
+
+    /** 記録を削除する（戻せない）。画面が持っている版の番号を付けて呼ぶ。 */
+    @DeleteMapping("/{id}")
+    fun delete(@PathVariable id: Long, @RequestParam(required = false) version: Int?): ResponseEntity<Any> =
+        when (val result = service.delete(id, version)) {
+            InquiryService.DeleteResult.Deleted -> ResponseEntity.noContent().build()
+            is InquiryService.DeleteResult.Rejected -> ResponseEntity.badRequest().body(ErrorBody(result.message))
+            InquiryService.DeleteResult.Stale -> respond(InquiryService.UpdateResult.Stale)
+            InquiryService.DeleteResult.Gone -> respond(InquiryService.UpdateResult.Gone)
+        }
 
     private fun respond(result: InquiryService.UpdateResult): ResponseEntity<Any> =
         when (result) {

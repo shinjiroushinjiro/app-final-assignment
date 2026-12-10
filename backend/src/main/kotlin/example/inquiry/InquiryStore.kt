@@ -21,8 +21,11 @@ interface InquiryStore {
      */
     fun update(id: Long, expectedVersion: Int, change: InquiryChange, status: InquiryStatus): Boolean
 
-    /** 状態だけを変える（完了・取り消し）。版の番号の扱いは [update] と同じ。 */
-    fun changeStatus(id: Long, expectedVersion: Int, status: InquiryStatus): Boolean
+    /** 状態だけを変える（完了・取りやめ・取り消し）。版の番号の扱いは [update] と同じ。 */
+    fun changeStatus(id: Long, expectedVersion: Int, status: InquiryStatus, cancelled: Boolean = false): Boolean
+
+    /** 本当に消す。版の番号が合う時だけ。 */
+    fun delete(id: Long, expectedVersion: Int): Boolean
 }
 
 /**
@@ -105,9 +108,19 @@ class JdbcInquiryStore(private val jdbc: JdbcClient) : InquiryStore {
             .param("version", expectedVersion)
             .update() == 1
 
-    override fun changeStatus(id: Long, expectedVersion: Int, status: InquiryStatus): Boolean =
-        jdbc.sql("UPDATE inquiries SET status = :status, version = version + 1 WHERE id = :id AND version = :version")
+    override fun changeStatus(id: Long, expectedVersion: Int, status: InquiryStatus, cancelled: Boolean): Boolean =
+        jdbc.sql(
+            "UPDATE inquiries SET status = :status, cancelled = :cancelled, version = version + 1 " +
+                "WHERE id = :id AND version = :version",
+        )
             .param("status", status.name)
+            .param("cancelled", cancelled)
+            .param("id", id)
+            .param("version", expectedVersion)
+            .update() == 1
+
+    override fun delete(id: Long, expectedVersion: Int): Boolean =
+        jdbc.sql("DELETE FROM inquiries WHERE id = :id AND version = :version")
             .param("id", id)
             .param("version", expectedVersion)
             .update() == 1
@@ -125,6 +138,7 @@ class JdbcInquiryStore(private val jdbc: JdbcClient) : InquiryStore {
         version = rs.getInt("version"),
         receivedBy = rs.getString("received_by"),
         memo = rs.getString("memo"),
+        cancelled = rs.getBoolean("cancelled"),
         followUp = FollowUp(
             consulting = rs.getBoolean("consulting"),
             callRequested = rs.getBoolean("call_requested"),
@@ -146,6 +160,6 @@ class JdbcInquiryStore(private val jdbc: JdbcClient) : InquiryStore {
         const val SELECT = "SELECT id, customer_name, phone, status, received_at, " +
             "request_detail, budget, pickup_date, pickup_time, version, receive_way, postal_code, prefecture, " +
             "city, building, payment_method, paid, card_message, no_card, received_by, " +
-            "consulting, call_requested, call_memo, memo FROM inquiries"
+            "consulting, call_requested, call_memo, memo, cancelled FROM inquiries"
     }
 }

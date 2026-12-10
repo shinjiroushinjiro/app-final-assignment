@@ -35,6 +35,8 @@ export interface Inquiry {
   callRequested: boolean
   callMemo: string | null
   memo: string | null
+  /** 取りやめて完了にした */
+  cancelled: boolean
 }
 
 /** 使う人。 */
@@ -204,9 +206,14 @@ async function write(path: string, method: 'PUT' | 'POST', payload: object): Pro
 export const updateInquiry = (id: number, version: number, input: InquiryInput) =>
   write(`/api/inquiries/${id}`, 'PUT', { version, ...input })
 
-export type StatusAction = 'complete' | 'reopen'
+export type StatusAction = 'complete' | 'reopen' | 'cancel'
 
-/** 完了にする（complete）か、完了を取り消す（reopen）。 */
+/** 本当に消す（戻せない）。画面で見ていた版の番号を付ける（ほかで変わっていたら、断られる）。 */
+export async function deleteInquiry(id: number, version: number): Promise<void> {
+  await call(`/api/inquiries/${id}?version=${version}`, { method: 'DELETE' })
+}
+
+/** 完了にする（complete）、完了を取り消す（reopen）、注文を取りやめる（cancel）。 */
 export const changeStatus = (id: number, version: number, action: StatusAction) =>
   write(`/api/inquiries/${id}/${action}`, 'POST', { version })
 

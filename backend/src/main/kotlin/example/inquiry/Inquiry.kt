@@ -68,6 +68,8 @@ data class Inquiry(
     @get:JsonUnwrapped
     val followUp: FollowUp = FollowUp(),
     val memo: String? = null,
+    /** 取りやめて完了にした。 */
+    val cancelled: Boolean = false,
 ) {
     /** 今の中身（完了を取り消す時に、どの状態に戻すかを決める）。 */
     fun asChange() =

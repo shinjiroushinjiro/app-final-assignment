@@ -97,9 +97,11 @@ let afterClose: (() => void) | null = null // 閉じた後にすること（別�
 const dirty = computed(() => KEYS.some((key) => values[key] !== initial[key]))
 const missing = computed(() => missingFields(values))
 const status = ref(props.item.status)
+const cancelled = ref(props.item.cancelled)
 
 /** 保存すると、どの状態になるかの案内（裏側の InquiryChange.statusAfterSave と同じ決まり）。 */
 const needText = computed(() => {
+  if (cancelled.value) return '保存しても「完了」（取りやめ）のままです'
   if (status.value === 'DONE' || status.value === 'UNPAID') {
     if (!values.paid) return status.value === 'DONE' ? '保存すると「未払い」になります' : '保存しても「未払い」のままです'
     if (status.value === 'DONE') return '保存しても「完了」のままです'
@@ -213,6 +215,7 @@ async function reload() {
     initial = now
     version = latest.version
     status.value = latest.status
+    cancelled.value = latest.cancelled
     changed.value = conflicts
     needReload.value = false
     message.value = dirty.value

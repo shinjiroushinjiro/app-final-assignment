@@ -60,7 +60,9 @@ class InquiryService(
             return UpdateResult.Rejected("受けた日時に、先の日時は入れられません")
         }
         return rewrite(id, version) { before ->
-            store.update(id, version, change, change.statusAfterSave(before.status))
+            // 取りやめた記録は、直しても「完了」のまま（支払いが「まだ」でも、未払いにしない）
+            val status = if (before.cancelled) before.status else change.statusAfterSave(before.status)
+            store.update(id, version, change, status)
         }
     }
 
@@ -83,6 +85,31 @@ class InquiryService(
             }
             store.changeStatus(id, version, before.asChange().status())
         }
+    }
+
+    /** 注文の取りやめ: まだ渡していない記録（保留・受付中・相談中）を、印を付けて完了にする。 */
+    fun cancel(id: Long, request: VersionRequest): UpdateResult {
+        val version = request.version ?: return UpdateResult.Rejected(UNREADABLE)
+        return rewrite(id, version) { before ->
+            if (before.status == InquiryStatus.DONE || before.status == InquiryStatus.UNPAID) {
+                return UpdateResult.Rejected("この状態では、取りやめにできません")
+            }
+            store.changeStatus(id, version, InquiryStatus.DONE, cancelled = true)
+        }
+    }
+
+    sealed interface DeleteResult {
+        data object Deleted : DeleteResult
+        data class Rejected(val message: String) : DeleteResult
+        data object Stale : DeleteResult
+        data object Gone : DeleteResult
+    }
+
+    /** 本当に消す（戻せない）。画面で見ていた内容と違う時は、消さない。 */
+    fun delete(id: Long, version: Int?): DeleteResult {
+        if (version == null) return DeleteResult.Rejected(UNREADABLE)
+        if (store.delete(id, version)) return DeleteResult.Deleted
+        return if (store.find(id) == null) DeleteResult.Gone else DeleteResult.Stale
     }
 
     /**
