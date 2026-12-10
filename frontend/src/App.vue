@@ -451,6 +451,8 @@ async function onAbandon(pending: Promise<unknown>, close: () => void = closeFor
 /* 「＋ 登録」は、電話が鳴ってすぐ押せるように、真ん中に大きく置く */
 .actions { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; min-height: 64px; }
 .actions > * { grid-row: 1; }
+/* 登録の欄を開いている間はボタンが無いので、場所を空けない（欄を上に詰める） */
+.actions:not(.stuck) { min-height: 0; }
 /* 下にスクロールしていても、すぐ押せるように、上に残す（登録の欄を開いている間は、ボタンが無いので残さない） */
 .actions.stuck { position: sticky; top: 0; z-index: 8; background: var(--bg); padding: 4px 0; }
 /* 重ねている間は、後ろの「＋ 登録」を隠す（ボタンが 2 つあるように見えないように） */

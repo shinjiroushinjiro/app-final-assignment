@@ -121,14 +121,7 @@ defineExpose({ prepare })
         @input="oneLine"
       />
     </label>
-    <label>
-      <span>予算（税込）</span>
-      <input
-        v-model="values.budget"
-        name="budget"
-        maxlength="20"
-      >
-    </label>
+    <!-- 並びは、電話で聞くまとまりごと: お客様と用件 → 受け取り → お金 → カード・連絡・メモ -->
     <label>
       <span>受取日</span>
       <input
@@ -210,6 +203,14 @@ defineExpose({ prepare })
     </p>
 
     <label>
+      <span>予算（税込）</span>
+      <input
+        v-model="values.budget"
+        name="budget"
+        maxlength="20"
+      >
+    </label>
+    <label>
       <span>支払い方法</span>
       <select
         v-model="values.paymentMethod"
@@ -245,7 +246,7 @@ defineExpose({ prepare })
 
 <style scoped>
 /* 行の間は、左右の欄の間と同じ幅にそろえる */
-.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; border: 0; margin: 0; padding: 0; min-width: 0; }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 14px; border: 0; margin: 0; padding: 0; min-width: 0; }
 .phone-cell { position: relative; }
 label > span:first-child { display: block; margin-bottom: 4px; font-size: 0.85em; color: var(--sub); }
 .warn { display: block; margin-top: 4px; font-size: 0.85em; font-weight: bold; color: var(--unpaid-text); }

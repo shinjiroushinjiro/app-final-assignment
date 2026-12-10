@@ -258,9 +258,10 @@ function statusOf(status: InquiryStatus) {
               </td>
               <!-- 用件は 10 文字ほどで折り返し、下に伸ばして全部見せる -->
               <td data-head="用件">
-                <span class="request">{{ item.requestDetail || '未記入' }}</span>
+                <span :class="['request', { blank: !item.requestDetail }]">{{ item.requestDetail || '未記入' }}</span>
               </td>
               <td
+                :class="{ blank: !item.budget }"
                 data-label="予算"
                 data-head="予算"
               >
@@ -273,7 +274,7 @@ function statusOf(status: InquiryStatus) {
                 <!-- 今日は受取日時に赤の下線。過ぎたら、札と受取日時の赤枠に強める。
                      言葉は画面に出さず（欄の間が空くため）、読み上げと、合わせた時の説明に残す -->
                 <span
-                  class="when"
+                  :class="['when', { blank: !item.pickupDate && !item.pickupTime }]"
                   :title="dueLabel(item, today) ? (dueLabel(item, today) === '今日' ? '今日が受取日です' : '受取日を過ぎています') : undefined"
                 >
                   <strong
@@ -285,12 +286,14 @@ function statusOf(status: InquiryStatus) {
                 </span>
               </td>
               <td
+                :class="{ blank: !item.receiveWay }"
                 data-label="受け取り"
                 data-head="受け取り"
               >
                 {{ WAY_LABELS[item.receiveWay ?? ''] || '未記入' }}
               </td>
               <td
+                :class="{ blank: !item.paymentMethod }"
                 data-label="支払い方法"
                 data-head="支払い方法"
               >
@@ -513,6 +516,8 @@ dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 
 dt { color: var(--sub); font-size: 0.85em; }
 dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .request { display: inline-block; width: max-content; max-width: 10em; overflow-wrap: anywhere; }
+/* 「未記入」は薄い字にして、入っている値より目立たせない */
+.blank { color: var(--sub); }
 .need { margin: 0 0 10px; font-size: 0.85em; color: var(--sub); }
 /* 短い値の欄は折り返さない（「なし」が縦に割れないように）。長くなる名前・用件・予算に幅を回す */
 .row td:first-child, td[data-testid="phone"], td[data-label]:not([data-label="予算"]), .pickup { white-space: nowrap; }
@@ -521,8 +526,10 @@ dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 /* 下の方の行でも、どの欄か分かるように、カーソルのある行には見出しを薄い字で出す。
    場所は最初から空けておく（出た時に行が動かないように） */
 @media (min-width: 1201px) {
-  .row td { position: relative; padding-top: 24px; padding-bottom: 12px; }
-  .row td::before { content: attr(data-head); position: absolute; top: 4px; left: 6px; font-size: 0.75em; color: var(--sub); white-space: nowrap; visibility: hidden; }
+  .row td { position: relative; padding-top: 20px; padding-bottom: 4px; }
+  /* 一度に多くの件が見えるように、名前のボタンを低くする（押す所は行の全体） */
+  .opener { min-height: 30px; padding-block: 0; }
+  .row td::before { content: attr(data-head); position: absolute; top: 3px; left: 6px; font-size: 0.75em; color: var(--sub); white-space: nowrap; visibility: hidden; }
   .row:is(:hover, :focus-within, .open) td::before { visibility: visible; }
 }
 /* 横に並びきらない幅では、1 件を折り返して積む。列の見出しは出さない */

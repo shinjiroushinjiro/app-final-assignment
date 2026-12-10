@@ -97,7 +97,8 @@ describe('画面: 書き足し', () => {
 
   it('開くと、足りない項目を示し、最初の空の欄にカーソルがある', async () => {
     const v = await openEdit()
-    expect(v.text('need')).toContain('用件・予算・受取日・受取の時刻')
+    // 案内の順番は、画面の欄の順番と同じ
+    expect(v.text('need')).toContain('用件・受取日・受取の時刻・受け取り方・予算・支払い方法')
     expect(v.text('need')).not.toContain('お名前')
     expect(document.activeElement).toBe(v.input('requestDetail'))
   })
@@ -107,7 +108,7 @@ describe('画面: 書き足し', () => {
     press(v.input('requestDetail'), 'Enter', true)
     expect(document.activeElement).toBe(v.input('requestDetail'))
     press(v.input('requestDetail'), 'Enter')
-    expect(document.activeElement).toBe(v.input('budget'))
+    expect(document.activeElement).toBe(v.input('pickupDate')) // 用件の次は、受け取りのまとまり
     expect(v.fetchMock).toHaveBeenCalledTimes(1)
   })
 
@@ -395,7 +396,8 @@ describe('画面: 書き足し', () => {
     v.click('submit')
     await v.shown('reload')
     expect(v.text('form-error')).toContain('保存できたか分かりません')
-    v.click('reload')
+    // 欄の下まで見なくても押せるように、上の知らせの下のボタンでも読み込める
+    v.click('reload-top')
     await vi.waitFor(() => expect(v.text('form-error')).toContain('保存されていました'))
     v.click('cancel') // 書きかけは無いので、確認は出ない
     await v.closed()
