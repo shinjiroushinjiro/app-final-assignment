@@ -461,10 +461,11 @@ async function onAbandon(pending: Promise<unknown>, close: () => void = closeFor
 /* ボタンとカードは、まとめて上下の真ん中（上と下のすき間が同じ） */
 .overlay { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; justify-content: center; gap: 10px; padding: 12px; background: rgb(0 0 0 / 45%); }
 .sheet { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-.call { flex: none; align-self: center; min-width: 280px; min-height: 64px; border: 5px solid var(--main); background: var(--panel); font-size: 1.35em; font-weight: bold; }
+.call { flex: none; align-self: center; min-width: min(560px, 90vw); min-height: 64px; border: 5px solid var(--main); background: var(--panel); font-size: 1.35em; font-weight: bold; }
 @media (max-width: 700px) { .actions.stuck { position: static; } }
 .updated { grid-column: 1; }
-.actions .primary { grid-column: 2; min-width: 280px; min-height: 64px; font-size: 1.35em; font-weight: bold; }
+/* 指（タッチパッド）でも狙いやすいように、横に長くする。2 つの「＋ 登録」は同じ幅 */
+.actions .primary { grid-column: 2; min-width: min(560px, 50vw); min-height: 64px; font-size: 1.35em; font-weight: bold; }
 .actions .narrow-only { grid-column: 3; justify-self: end; }
 .notice { margin: 10px 0; padding: 10px 14px; border: 1px solid var(--button-line); border-radius: 12px; background: var(--hold); font-weight: bold; }
 </style>

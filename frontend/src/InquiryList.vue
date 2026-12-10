@@ -290,7 +290,8 @@ function statusOf(status: InquiryStatus) {
                 data-label="受け取り"
                 data-head="受け取り"
               >
-                {{ WAY_LABELS[item.receiveWay ?? ''] || '未記入' }}
+                <!-- 配達は、開くとお届け先がある。「あり」と同じ赤い線で知らせる（完了には付けない） -->
+                <span :class="{ mark: item.receiveWay === 'DELIVERY' && item.status !== 'DONE' }">{{ WAY_LABELS[item.receiveWay ?? ''] || '未記入' }}</span>
               </td>
               <td
                 :class="{ blank: !item.paymentMethod }"
