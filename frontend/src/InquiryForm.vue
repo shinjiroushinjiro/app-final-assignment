@@ -37,6 +37,8 @@ function fixPhone() {
  * 欄の中の Enter で、意図せず登録されないように、送信はボタンを押した時だけにする。
  */
 function onEnter(event: KeyboardEvent) {
+  // 漢字の変換中の Esc・Enter は、変換のためのもの（keyCode 229 は、isComposing が間に合わない場合の備え）
+  if (event.isComposing || event.keyCode === 229) return
   // Esc: 確認が出ていれば「続ける」に戻り、無ければ、やめる（書きかけがあれば確認が出る）
   if (event.key === 'Escape') {
     event.preventDefault()
@@ -44,8 +46,7 @@ function onEnter(event: KeyboardEvent) {
     else cancel()
     return
   }
-  // keyCode 229 は、変換中の Enter（Safari など、isComposing が間に合わない場合の備え）
-  if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return
+  if (event.key !== 'Enter') return
   if (!(event.target instanceof HTMLInputElement)) return // ボタンの上の Enter は、そのボタンを押す
   event.preventDefault()
   if (event.target === nameInput.value) phoneInput.value?.focus()

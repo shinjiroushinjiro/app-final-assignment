@@ -86,5 +86,6 @@ describe('登録する', () => {
     const error = await fetchInquiries().catch((e: unknown) => e)
     expect(error).not.toBeInstanceOf(UncertainError)
     expect((error as Error).message).toBe(MESSAGE_UNREACHABLE)
+    expect(MESSAGE_UNREACHABLE).toBe('つながりません。電話の内容は、紙にメモしてください。')
   })
 })

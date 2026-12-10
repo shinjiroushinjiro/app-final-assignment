@@ -37,7 +37,7 @@ function statusOf(status: InquiryStatus) {
         読み込んでいます…
       </p>
       <p
-        v-else-if="error"
+        v-if="!loading && error"
         class="empty error"
         role="alert"
         data-testid="list-error"
@@ -45,13 +45,14 @@ function statusOf(status: InquiryStatus) {
         {{ error }}
       </p>
       <p
-        v-else-if="items.length === 0"
+        v-if="!loading && !error && items.length === 0"
         class="empty"
         data-testid="empty"
       >
         まだ問い合わせはありません。「＋ 登録」から残せます。
       </p>
-      <table v-else>
+      <!-- 読めなかった時も、今登録した行は見せる（保存できたことが分かるように） -->
+      <table v-if="!loading && items.length > 0">
         <thead>
           <tr>
             <th scope="col">

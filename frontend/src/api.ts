@@ -23,7 +23,7 @@ export class UncertainError extends ApiError {}
 
 const TIMEOUT_MS = 5000
 export const MESSAGE_UNCERTAIN = '保存できたか分かりません。下の一覧を確かめてください。念のため紙にもメモしてください。'
-export const MESSAGE_UNREACHABLE = 'つながりません。裏側が起動しているか、確かめてください。'
+export const MESSAGE_UNREACHABLE = 'つながりません。電話の内容は、紙にメモしてください。'
 export const MESSAGE_FAILED = 'うまくいきませんでした。もう一度お試しください。'
 const MESSAGE_MAX = 200
 

@@ -44,8 +44,9 @@ onMounted(load)
 /** 登録できたら、返ってきた 1 件を先頭（新しい順）に足して、入力欄を閉じる。 */
 function onSaved(inquiry: Inquiry) {
   items.value = [inquiry, ...items.value]
-  listError.value = ''
   closeForm()
+  // 一覧が読めていないままだと、この 1 件しか無いように見える。読み直す
+  if (listError.value) void load()
 }
 
 /** 返事が来なかった。保存されたかもしれないので、閉じて、一覧を読み直して確かめてもらう。 */

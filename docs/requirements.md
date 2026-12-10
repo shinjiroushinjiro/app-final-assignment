@@ -221,8 +221,8 @@ app-final-assignment/
 │   ├── requirements.md
 │   ├── security-check.md
 │   └── start-check.md
-├── frontend/       （画面。Vue + Vite。最小形ができた）
-├── backend/        （裏側。Kotlin + Spring Boot。門番と DB 接続ができた。表の SQL は src/main/resources/db/migration）
+├── frontend/       （画面。Vue + Vite。登録と一覧ができた）
+├── backend/        （裏側。Kotlin + Spring Boot。登録と一覧の窓口ができた。表の SQL は src/main/resources/db/migration）
 ├── db/init/        （データベースの最初の起動の手順。アプリ用ユーザーを作る）
 ├── docker-compose.yml  （自分の PC 用の MySQL）
 ├── .env.example    （.env の見本。ダミー値だけ）
@@ -230,7 +230,7 @@ app-final-assignment/
 └── terraform/      （予定: AWS に作る設計図）
 ```
 
-自分の PC で動かす時の番号（どれも `127.0.0.1` だけで待ち受ける）: 画面 5173、裏側 8080、MySQL 3306。MySQL の入れ方は未定。
+自分の PC で動かす時の番号（どれも `127.0.0.1` だけで待ち受ける）: 画面 5173、裏側 8080、MySQL 3306。MySQL は Docker（`mysql:9.7.4.1`）で動かす。
 
 ## 11. インフラ構成図（予定。AWS にはまだ何も作っていない）
 
