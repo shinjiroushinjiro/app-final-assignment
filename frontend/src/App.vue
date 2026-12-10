@@ -292,6 +292,7 @@ async function onAbandon(pending: Promise<unknown>, close: () => void = closeFor
       <InquiryForm
         v-if="formOpen"
         :receiver="receiver"
+        :history="items"
         @saved="onSaved"
         @cancel="closeForm"
         @uncertain="onUncertain"
