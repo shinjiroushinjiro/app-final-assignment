@@ -38,6 +38,8 @@
 
 | 開いた中は行に無い中身だけ。お客様の名前は 10 文字まで。登録の「やめる」はピンク | `InquiryList.vue`・`InquiryValidation.kt`・`InquiryFields.vue`・`InquiryForm.vue` | Chrome の写真（1280 で 1 件 1 行）、画面と裏側の試験 |
 
+| 店名の横の絵を千両に | 自分で描いた SVG（外の画像は使っていない。`App.vue`） | Chrome の拡大写真 |
+
 試験: 画面 132、裏側とデータベースは全部通った。気づき 2（編集のすき間）は残る。
 
 ## 確かめていないこと

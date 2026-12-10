@@ -233,20 +233,100 @@ async function onAbandon(pending: Promise<unknown>, close: () => void = closeFor
 <template>
   <div class="wrap">
     <div class="brand">
+      <!-- 千両（せんりょう）。縁のぎざぎざした葉の上に、赤い実がまとまって付く。このアプリのために描いた絵 -->
       <svg
-        viewBox="0 0 32 32"
+        viewBox="0 0 64 64"
         aria-hidden="true"
       >
+        <defs>
+          <g id="senryo-leaf">
+            <path
+              d="M0 0C4-5 8-7.5 13-7.6l1.4-.8 1.2 1.1 2.4-.2 1 1.2 2.4.3.9 1.3C25.5-3 28.500-1 31 0c-2.500 1-5.500 3-8.700 4.700l-.9 1.3-2.4.3-1 1.2-2.4-.2-1.2 1.1-1.4-.8C8 7.5 4 5 0 0z"
+              fill="#2f8a4c"
+            />
+            <path
+              d="M2 0h22"
+              stroke="#a9d3a0"
+              stroke-width="1"
+              stroke-linecap="round"
+            />
+          </g>
+        </defs>
         <path
-          d="M16 17v13M16 26c-5 0-8-3-9-6 5 0 8 2 9 6z"
-          fill="#9dbf8f"
-          stroke="#7fa573"
+          d="M32 38v22"
+          stroke="#6b7f45"
+          stroke-width="3"
+          stroke-linecap="round"
+        />
+        <use
+          href="#senryo-leaf"
+          transform="translate(32 39) rotate(-18)"
+        />
+        <use
+          href="#senryo-leaf"
+          transform="translate(32 39) rotate(198)"
+        />
+        <use
+          href="#senryo-leaf"
+          transform="translate(32 41) rotate(34)"
+        />
+        <use
+          href="#senryo-leaf"
+          transform="translate(32 41) rotate(146)"
+        />
+        <path
+          d="M32 39L22 24M32 39l-3-23M32 39l8-22M32 39l12-12"
+          stroke="#6b7f45"
           stroke-width="1.5"
         />
-        <path
-          d="M9 5l4 4 3-6 3 6 4-4v6a7 7 0 0 1-14 0z"
-          fill="#f2b8c0"
-        />
+        <g fill="#d8342c">
+          <circle
+            cx="22"
+            cy="24"
+            r="5.5"
+          />
+          <circle
+            cx="29"
+            cy="15"
+            r="5.5"
+          />
+          <circle
+            cx="40"
+            cy="16"
+            r="5.5"
+          />
+          <circle
+            cx="44"
+            cy="26"
+            r="5.5"
+          />
+          <circle
+            cx="33"
+            cy="25"
+            r="6"
+          />
+        </g>
+        <g fill="#fff"><circle
+          cx="20"
+          cy="22"
+          r="1.3"
+        /><circle
+          cx="27"
+          cy="13"
+          r="1.3"
+        /><circle
+          cx="38"
+          cy="14"
+          r="1.3"
+        /><circle
+          cx="42"
+          cy="24"
+          r="1.3"
+        /><circle
+          cx="31"
+          cy="23"
+          r="1.4"
+        /></g>
       </svg>
       <h1>架空フラワー こもれび<span class="note">（架空の店）</span></h1>
       <slot name="staff" />
@@ -331,7 +411,7 @@ async function onAbandon(pending: Promise<unknown>, close: () => void = closeFor
 /* 一覧は横に広く使う。登録と編集の欄は、目を大きく動かさないよう今の幅のまま */
 .wrap { max-width: 1400px; margin: 0 auto; padding: 12px; }
 .brand { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; background: var(--head); border: 1px solid var(--line); border-radius: 18px; padding: 10px 18px; margin-bottom: 12px; }
-.brand svg { width: 34px; height: 34px; flex: none; }
+.brand svg { width: 46px; height: 46px; margin: -4px 0; flex: none; }
 .brand h1 { margin: 0; font-size: 1.15em; }
 /* 右端は「名前の管理」（StaffPicker.vue）とログアウト。幅が狭くて前者が無い時は、これが右に寄る */
 .end { order: 2; flex: none; }
