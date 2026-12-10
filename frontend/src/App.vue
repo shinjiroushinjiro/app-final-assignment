@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onMounted, ref } from 'vue'
 import { ApiError, fetchInquiries, MESSAGE_FAILED, MESSAGE_UNCERTAIN, type Inquiry } from './api'
+import InquiryEditForm from './InquiryEditForm.vue'
 import InquiryForm from './InquiryForm.vue'
 import InquiryList from './InquiryList.vue'
 
@@ -17,9 +18,48 @@ function closeForm() {
   void nextTick(() => openButton.value?.focus())
 }
 
-function openForm() {
+const editing = ref<Inquiry | null>(null)
+const editForm = ref<InstanceType<typeof InquiryEditForm> | null>(null)
+const list = ref<InstanceType<typeof InquiryList> | null>(null)
+
+function showForm() {
   notice.value = ''
   formOpen.value = true
+}
+
+/** 編集の途中でも、電話が来たら登録できる。書きかけがあれば、先に確かめる。 */
+function openForm() {
+  if (editForm.value) editForm.value.requestClose(showForm)
+  else showForm()
+}
+
+function startEdit(inquiry: Inquiry) {
+  const show = () => {
+    notice.value = ''
+    // 同じ記録を開き直しても、欄が作り直されるように、一度閉じる
+    editing.value = null
+    void nextTick(() => { editing.value = inquiry })
+  }
+  if (editForm.value) editForm.value.requestClose(show)
+  else show()
+}
+
+/** 返ってきた内容で、一覧の行を置き換える。 */
+function replace(inquiry: Inquiry) {
+  items.value = items.value.map((item) => (item.id === inquiry.id ? inquiry : item))
+}
+
+/** 編集の欄を閉じて、カーソルを元の行に戻す。 */
+function closeEdit() {
+  const id = editing.value?.id
+  editing.value = null
+  // 続けて登録の欄を開く時は、そちらのカーソルを奪わない
+  if (id !== undefined) void nextTick(() => { if (!formOpen.value) list.value?.focusRow(id) })
+}
+
+function onEdited(inquiry: Inquiry) {
+  replace(inquiry)
+  closeEdit()
 }
 
 async function load() {
@@ -57,10 +97,10 @@ async function onUncertain() {
 }
 
 /** 返事を待つ間に閉じた。返事（成功でも失敗でも）の後に読み直す。先に読むと、保存の前の一覧になる。 */
-async function onAbandon(pending: Promise<unknown>) {
+async function onAbandon(pending: Promise<unknown>, close: () => void = closeForm) {
   notice.value = MESSAGE_UNCERTAIN
   loading.value = true
-  closeForm()
+  close()
   await pending.catch(() => {}) // 結果は、読み直した一覧で確かめる
   await load()
 }
@@ -118,10 +158,24 @@ async function onAbandon(pending: Promise<unknown>) {
         @abandon="onAbandon"
       />
 
+      <InquiryEditForm
+        v-if="editing && !formOpen"
+        ref="editForm"
+        :key="editing.id"
+        :item="editing"
+        @saved="onEdited"
+        @refreshed="replace"
+        @closed="closeEdit"
+        @abandon="(pending: Promise<unknown>) => onAbandon(pending, closeEdit)"
+      />
+
       <InquiryList
+        ref="list"
         :items="items"
         :loading="loading"
         :error="listError"
+        :can-edit="!formOpen"
+        @edit="startEdit"
       />
     </main>
   </div>
