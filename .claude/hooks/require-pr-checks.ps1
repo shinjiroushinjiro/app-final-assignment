@@ -1,4 +1,5 @@
-# PreToolUse hook: "gh pr create" needs two headings in the PR body (Issue #61).
+# PreToolUse hook: "gh pr create" needs three headings in the PR body (Issues #61 and #85).
+#   "## <youken tono taiou>" (requirement sentence and its evidence),
 #   "## <bunsho no kakunin>" (documents checked) and "## <shippai no bamen>" (failure cases tested).
 # It only checks that the headings exist, not that their content is true.
 # ASCII only on purpose (Japanese is built from code points): Windows PowerShell 5.1 can misread UTF-8.
@@ -41,9 +42,10 @@ try {
 
     $documents = -join [char[]](0x6587, 0x66F8, 0x306E, 0x78BA, 0x8A8D)
     $failures = -join [char[]](0x5931, 0x6557, 0x306E, 0x5834, 0x9762)
-    $missing = @($documents, $failures) | Where-Object { $text -notmatch ('##\s*' + $_) }
+    $requirements = -join [char[]](0x8981, 0x4EF6, 0x3068, 0x306E, 0x5BFE, 0x5FDC)
+    $missing = @($requirements, $documents, $failures) | Where-Object { $text -notmatch ('##\s*' + $_) }
     if ($missing) {
-        Stop-Command ('PR body needs both headings: "## ' + $documents + '" (README, requirements, CLAUDE.md, progress: fixed, or why not) and "## ' + $failures + '" (each failure display and each action from it, with its test). See Issue #61.')
+        Stop-Command ('PR body needs three headings: "## ' + $requirements + '" (each requirement sentence and the file or test that shows it), "## ' + $documents + '" (README, requirements, CLAUDE.md, progress: fixed, or why not) and "## ' + $failures + '" (each failure display and each action from it, with its test). See Issues #61 and #85.')
     }
     exit 0
 } catch {
