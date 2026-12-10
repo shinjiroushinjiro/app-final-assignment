@@ -222,7 +222,7 @@ app-final-assignment/
 │   ├── security-check.md
 │   └── start-check.md
 ├── frontend/       （画面。Vue + Vite。登録と一覧ができた）
-├── backend/        （裏側。Kotlin + Spring Boot。登録と一覧の窓口ができた。表の SQL は src/main/resources/db/migration）
+├── backend/        （裏側。Kotlin + Spring Boot。登録・一覧・書き足しの窓口ができた。表の SQL は src/main/resources/db/migration）
 ├── db/init/        （データベースの最初の起動の手順。アプリ用ユーザーを作る）
 ├── docker-compose.yml  （自分の PC 用の MySQL）
 ├── .env.example    （.env の見本。ダミー値だけ）

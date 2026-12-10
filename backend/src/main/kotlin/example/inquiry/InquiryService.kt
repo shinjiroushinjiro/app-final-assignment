@@ -27,6 +27,29 @@ class InquiryService(
             )
         }
 
+    sealed interface UpdateResult {
+        data class Updated(val inquiry: Inquiry) : UpdateResult
+        data class Rejected(val message: String) : UpdateResult
+
+        /** 画面が持っている内容が古い（ほかの所で先に保存された）。 */
+        data object Stale : UpdateResult
+
+        /** 記録が無い（削除された）。 */
+        data object Gone : UpdateResult
+    }
+
+    fun update(id: Long, request: InquiryUpdateRequest): UpdateResult {
+        val version = request.version ?: return UpdateResult.Rejected("送られた内容を読み取れませんでした")
+        val change = when (val checked = InquiryValidation.validateChange(request)) {
+            is ChangeValidationResult.Invalid -> return UpdateResult.Rejected(checked.message)
+            is ChangeValidationResult.Valid -> checked.value
+        }
+        // 版の番号の確かめと書き換えは、1 つの SQL で行う（間に別の保存が入らない）
+        val updated = store.update(id, version, change, change.status())
+        val current = store.find(id) ?: return UpdateResult.Gone
+        return if (updated) UpdateResult.Updated(current) else UpdateResult.Stale
+    }
+
     fun list(): List<Inquiry> = store.listNewestFirst(LIST_LIMIT)
 
     companion object {

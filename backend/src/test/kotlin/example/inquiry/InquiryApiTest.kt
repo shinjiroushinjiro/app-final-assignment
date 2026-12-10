@@ -13,6 +13,7 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
@@ -42,6 +43,28 @@ class InMemoryInquiryStore : InquiryStore {
     override fun listNewestFirst(limit: Int): List<Inquiry> {
         failure?.let { throw it }
         return sortedNewestFirst(limit)
+    }
+
+    override fun find(id: Long): Inquiry? {
+        failure?.let { throw it }
+        return items.find { it.id == id }
+    }
+
+    override fun update(id: Long, expectedVersion: Int, change: InquiryChange, status: InquiryStatus): Boolean {
+        failure?.let { throw it }
+        val i = items.indexOfFirst { it.id == id && it.version == expectedVersion }
+        if (i < 0) return false
+        items[i] = items[i].copy(
+            customerName = change.customerName,
+            phone = change.phone,
+            status = status,
+            requestDetail = change.requestDetail,
+            budget = change.budget,
+            pickupDate = change.pickupDate,
+            pickupTime = change.pickupTime,
+            version = expectedVersion + 1,
+        )
+        return true
     }
 
     private fun sortedNewestFirst(limit: Int): List<Inquiry> =
@@ -232,6 +255,123 @@ class InquiryApiTest {
         for (text in listOf(registered, listed)) {
             assertTrue(listOf("SECRET", "INSERT", "jdbc", "mariadb", "Exception").none { it in text }, text)
         }
+    }
+
+    private fun change(
+        body: String,
+        id: String = "1",
+        origin: String? = "http://127.0.0.1:5173",
+    ): MockHttpServletRequestBuilder {
+        val request = put("/api/inquiries/$id")
+            .header("Host", "127.0.0.1:8080")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(body)
+        return if (origin == null) request else request.header("Origin", origin)
+    }
+
+    private fun addOne() = store.add(NewInquiry(null, "09000000000"), LocalDateTime.parse("2026-12-09T10:00:00"))
+
+    private val full = mapOf(
+        "name" to "花子",
+        "phone" to "09000000000",
+        "requestDetail" to "誕生日の花束",
+        "budget" to "3000円くらい",
+        "pickupDate" to "2026-12-24",
+        "pickupTime" to "午前中",
+    )
+
+    private fun body(version: Int, fields: Map<String, String>) =
+        (listOf("\"version\":$version") + fields.map { (k, v) -> "\"$k\":\"$v\"" }).joinToString(",", "{", "}")
+
+    @Test
+    fun `全部そろうと受付中になり、版の番号が増える`() {
+        addOne()
+        mockMvc.perform(change(body(1, full)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.status").value("ACCEPTED"))
+            .andExpect(jsonPath("$.pickupDate").value("2026-12-24"))
+            .andExpect(jsonPath("$.version").value(2))
+            .andExpect(jsonPath("$.receivedAt").value("2026-12-09T10:00:00"))
+    }
+
+    @Test
+    fun `どれか 1 つでも欠けると保留。受付中の欄を消せば、保留に戻る`() {
+        addOne()
+        var version = 1
+        for (missing in listOf("name", "requestDetail", "budget", "pickupDate", "pickupTime")) {
+            mockMvc.perform(change(body(version++, full)))
+                .andExpect(jsonPath("$.status").value("ACCEPTED"))
+            mockMvc.perform(change(body(version++, full - missing)))
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.status").value("ON_HOLD"))
+        }
+        // 空白だけは、空と同じ
+        mockMvc.perform(change(body(version, full + ("budget" to " 　 "))))
+            .andExpect(jsonPath("$.status").value("ON_HOLD"))
+            .andExpect(jsonPath("$.budget").value(null as String?))
+    }
+
+    @Test
+    fun `古い版の番号での保存は 409 で断り、先の内容を残す`() {
+        addOne()
+        mockMvc.perform(change(body(1, full))).andExpect(status().isOk)
+        mockMvc.perform(change(body(1, full - "budget")))
+            .andExpect(status().isConflict)
+            .andExpect(jsonPath("$.message").value("ほかで変更されています。読み直してください"))
+        assertEquals("3000円くらい", store.items.single().budget)
+        assertEquals(2, store.items.single().version)
+    }
+
+    @Test
+    fun `無い記録への保存は 404 で、新しく作らない`() {
+        mockMvc.perform(change(body(1, full), id = "99"))
+            .andExpect(status().isNotFound)
+            .andExpect(jsonPath("$.message").value("この記録は削除されています"))
+        assertTrue(store.items.isEmpty())
+    }
+
+    @Test
+    fun `書き足しの入力が不正なら 400 で、何も変えない`() {
+        val before = addOne()
+        val cases = listOf(
+            body(1, full - "phone") to "電話番号を入力してください",
+            body(1, full + ("name" to "あ".repeat(41))) to "お名前は 40 文字までです",
+            body(1, full + ("requestDetail" to "あ".repeat(101))) to "用件は 100 文字までです",
+            body(1, full + ("budget" to "あ".repeat(21))) to "予算は 20 文字までです",
+            body(1, full + ("pickupTime" to "あ".repeat(21))) to "受取の時刻は 20 文字までです",
+            body(1, full + ("requestDetail" to "a\\nb")) to "用件に使えない文字があります",
+            body(1, full + ("pickupDate" to "2026-02-30")) to "受取日が正しくありません",
+            body(1, full + ("pickupDate" to "+12026-01-01")) to "受取日が正しくありません",
+            body(1, full + ("pickupDate" to "0001-01-01")) to "受取日が正しくありません",
+            """{"phone":"09000000000"}""" to "送られた内容を読み取れませんでした",
+            "{" to "送られた内容を読み取れませんでした",
+        )
+        for ((sent, message) in cases) {
+            mockMvc.perform(change(sent))
+                .andExpect(status().isBadRequest)
+                .andExpect(jsonPath("$.message").value(message))
+        }
+        mockMvc.perform(change(body(1, full), id = "abc"))
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.message").value("送られた内容を読み取れませんでした"))
+        assertEquals(before, store.items.single())
+    }
+
+    @Test
+    fun `外のサイトからの書き足しは 403 で、何も変えない`() {
+        val before = addOne()
+        for (origin in listOf("http://evil.example", "null", null)) {
+            mockMvc.perform(change(body(1, full), origin = origin)).andExpect(status().isForbidden)
+        }
+        assertEquals(before, store.items.single())
+    }
+
+    @Test
+    fun `書き足しの時に DB が使えなければ 503 で、保存の文を返す`() {
+        store.failure = org.springframework.dao.DataAccessResourceFailureException("SECRET")
+        mockMvc.perform(change(body(1, full)))
+            .andExpect(status().isServiceUnavailable)
+            .andExpect(jsonPath("$.message").value("いま保存できません。しばらくしてから、もう一度お試しください"))
     }
 
     @Test
