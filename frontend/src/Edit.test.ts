@@ -54,7 +54,8 @@ async function openList(item = record(), ...replies: (Response | Error | Promise
   await vi.waitFor(() => get('[data-testid="row"]'))
   get('[data-testid="row"]').click()
   await vi.waitFor(() => get('[data-testid="edit"]'))
-  const input = (name: string) => get<HTMLInputElement>(`input[name="${name}"]`)
+  // 用件とカードの欄は、下に伸びる textarea
+  const input = (name: string) => get<HTMLInputElement>(`input[name="${name}"], textarea[name="${name}"]`)
   const click = (testid: string) => get(`[data-testid="${testid}"]`).click()
   const text = (testid: string) => get(`[data-testid="${testid}"]`).textContent ?? ''
   const sent = (call: number) => JSON.parse(fetchMock.mock.calls[call][1].body as string)

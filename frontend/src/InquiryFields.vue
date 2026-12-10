@@ -21,6 +21,11 @@ const past = computed(() => values.value.pickupDate !== '' && values.value.picku
 const addressDropped = computed(() => values.value.receiveWay !== 'DELIVERY'
   && [values.value.postalCode, values.value.prefecture, values.value.city, values.value.building].some((v) => v !== ''))
 
+/** 貼り付けた改行は、空白にする（裏側は改行を断る）。 */
+function oneLine() {
+  values.value.requestDetail = values.value.requestDetail.replace(/[\r\n]+/g, ' ')
+}
+
 function fixPhone() {
   values.value.phone = formatPhone(values.value.phone)
 }
@@ -95,11 +100,15 @@ defineExpose({ prepare })
     </div>
     <label>
       <span>用件（花束・アレンジなど）</span>
-      <input
+      <textarea
         v-model="values.requestDetail"
+        class="grow"
         name="requestDetail"
+        rows="1"
         maxlength="100"
-      >
+        data-enter="next"
+        @input="oneLine"
+      />
     </label>
     <label>
       <span>予算（税込）</span>

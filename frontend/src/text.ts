@@ -10,7 +10,7 @@ export const PHONE_DIGITS_MAX = 11
 
 export const countDigits = (text: string) => toHalfWidth(text).replace(/[^0-9]/g, '').length
 
-// 区切り方が番号の頭で決まるものだけ、ハイフンを入れる（ほかの固定電話は地域で区切りが違うので、打ったまま）
+// 番号の頭で区切り方が決まるもの。ほかは、10 けたなら 3-3-4、それ以外は 3-4-4（出たり出なかったりしないように、必ず入れる）
 const PHONE_GROUPS: [RegExp, number[]][] = [
   [/^0800/, [4, 3, 4]],
   [/^0120/, [4, 3, 3]],
@@ -18,12 +18,12 @@ const PHONE_GROUPS: [RegExp, number[]][] = [
   [/^0[36]/, [2, 4, 4]], // 東京・大阪
 ]
 
-/** 電話番号を半角にして、区切り方が分かるものは 090-0000-0000 の形にする。数字は削らない。 */
+/** 電話番号を半角にして、090-0000-0000 のようにハイフンで区切る。数字は削らない。 */
 export function formatPhone(text: string): string {
   const half = toHalfWidth(text)
   const digits = half.replace(/-/g, '')
-  const groups = PHONE_GROUPS.find(([head]) => head.test(digits))?.[1]
-  if (!groups || !/^[0-9]+$/.test(digits) || digits.length > groups.reduce((a, b) => a + b)) return half
+  const groups = PHONE_GROUPS.find(([head]) => head.test(digits))?.[1] ?? (digits.length === 10 ? [3, 3, 4] : [3, 4, 4])
+  if (!/^[0-9]+$/.test(digits) || digits.length > groups.reduce((a, b) => a + b)) return half
   let start = 0
   return groups.map((size) => digits.slice(start, (start += size))).filter(Boolean).join('-')
 }

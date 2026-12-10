@@ -129,10 +129,13 @@ describe('登録の欄: 入力の動き', () => {
     expect(phone.placeholder).toBe('090-0000-0000')
   })
 
-  it('区切りが番号の頭で決まらない固定電話は、打ったまま。長い番号の貼り付けは削らない', () => {
+  it('どの番号にもハイフンが入る（10 けたは 3-3-4）。長い番号の貼り付けは削らない', () => {
     const { phone } = open()
-    type(phone, '0422-12-3456')
-    expect(phone.value).toBe('0422-12-3456')
+    type(phone, '0422123456')
+    expect(phone.value).toBe('042-212-3456')
+    type(phone, '')
+    type(phone, '99999999999')
+    expect(phone.value).toBe('999-9999-9999')
     type(phone, '')
     type(phone, '0312345678')
     expect(phone.value).toBe('03-1234-5678')
@@ -180,7 +183,7 @@ describe('登録の欄: 保存', () => {
     vi.stubGlobal('fetch', fetchMock)
     const { view, phone, submit } = open()
     type(phone, '09000000000')
-    type(pick<HTMLInputElement>(view.element, 'input[name="requestDetail"]'), '花束')
+    type(pick<HTMLInputElement>(view.element, '[name="requestDetail"]'), '花束')
     type(pick<HTMLInputElement>(view.element, 'input[name="budget"]'), '3000')
     type(pick<HTMLInputElement>(view.element, 'input[name="pickupDate"]'), '2027-01-05')
     submit().click()

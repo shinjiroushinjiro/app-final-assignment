@@ -14,7 +14,8 @@ const shown = computed(() => (focused.value ? props.modelValue : props.modelValu
 
 function onInput(event: Event) {
   erased.value = ''
-  emit('update:modelValue', (event.target as HTMLInputElement).value)
+  // 貼り付けた改行は、空白にする（裏側は改行を断る）
+  emit('update:modelValue', (event.target as HTMLTextAreaElement).value.replace(/[\r\n]+/g, ' '))
 }
 
 function toggle() {
@@ -45,14 +46,17 @@ function onFocusOut(event: FocusEvent) {
   >
     <label>
       <span>メッセージカード</span>
-      <input
+      <textarea
         :value="shown"
+        class="grow"
         name="cardMessage"
+        rows="1"
         maxlength="100"
         autocomplete="off"
         placeholder="文面を入力"
+        data-enter="next"
         @input="onInput"
-      >
+      />
     </label>
     <!-- すき間を空けないよう、欄にいる間だけ下に重ねて出す -->
     <div
@@ -68,7 +72,7 @@ function onFocusOut(event: FocusEvent) {
           @mousedown.prevent
           @click="toggle"
         >
-          {{ modelValue === '' ? `✓ ${NONE}` : NONE }}
+          {{ NONE }}
         </button>
         <span
           v-if="modelValue === '' && erased"

@@ -252,7 +252,8 @@ function statusOf(status: InquiryStatus) {
               <td data-testid="phone">
                 {{ item.phone }}
               </td>
-              <td>{{ item.requestDetail || '未記入' }}</td>
+              <!-- 用件は 10 文字ほどで折り返し、下に伸ばして全部見せる -->
+              <td><span class="request">{{ item.requestDetail || '未記入' }}</span></td>
               <td data-label="予算">
                 {{ item.budget || '未記入' }}
               </td>
@@ -452,13 +453,14 @@ tr:last-child td { border-bottom: 0; }
 dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; margin: 0 0 10px; }
 dt { color: var(--sub); font-size: 0.85em; }
 dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.request { display: inline-block; width: max-content; max-width: 10em; overflow-wrap: anywhere; }
 .need { margin: 0 0 10px; font-size: 0.85em; color: var(--sub); }
 /* 短い値の欄は折り返さない（「なし」が縦に割れないように）。長くなる名前・用件・予算に幅を回す */
 .row td:first-child, td[data-testid="phone"], td[data-label]:not([data-label="予算"]), .pickup { white-space: nowrap; }
 /* お名前は 10 文字までなので、1 行に収まる幅を取る（前からある長い名前は折り返す） */
-@media (min-width: 1101px) { .opener { display: inline-block; min-width: 11.5em; } }
+@media (min-width: 1201px) { .opener { display: inline-block; min-width: 11.5em; } }
 /* 横に並びきらない幅では、1 件を折り返して積む。列の見出しは出さない */
-@media (max-width: 1100px) {
+@media (max-width: 1200px) {
   thead { display: none; }
   table, tbody, .detail, .detail td, .fold, .fold td { display: block; }
   .row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; padding: 10px; border-bottom: 1px solid var(--line); }
