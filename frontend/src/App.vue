@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   ApiError, changeStatus, deleteInquiry,fetchInquiries, GoneError, MESSAGE_FAILED, MESSAGE_UNCERTAIN, StaleError, UncertainError,
   type Inquiry, type Staff, type StatusAction,
@@ -61,6 +61,12 @@ function startEdit(inquiry: Inquiry) {
   if (editForm.value) editForm.value.requestClose(show)
   else show()
 }
+
+// 編集の欄は、一覧の上に重ねて出す（画面を動かさないので、元の行の場所を見失わない）。
+// 重ねている間は、後ろを触れないようにし（inert）、後ろがスクロールしないようにする
+const overlay = computed(() => editing.value !== null && !formOpen.value)
+watch(overlay, (shown) => { document.documentElement.style.overflow = shown ? 'hidden' : '' })
+onUnmounted(() => { document.documentElement.style.overflow = '' })
 
 // この画面で保存・削除した回数。読み直しの返事が、それより古ければ使わない
 let changes = 0
@@ -232,7 +238,10 @@ async function onAbandon(pending: Promise<unknown>, close: () => void = closeFor
 
 <template>
   <div class="wrap">
-    <div class="brand">
+    <div
+      class="brand"
+      :inert="overlay || undefined"
+    >
       <!-- 千両（せんりょう）。縁のぎざぎざした葉の上に、赤い実がまとまって付く。このアプリのために描いた絵 -->
       <svg
         viewBox="0 0 64 64"
@@ -338,7 +347,10 @@ async function onAbandon(pending: Promise<unknown>, close: () => void = closeFor
     <slot name="banner" />
 
     <main>
-      <div class="actions">
+      <div
+        :class="['actions', { stuck: !formOpen }]"
+        :inert="overlay || undefined"
+      >
         <span
           v-if="updatedAt"
           class="note updated"
@@ -379,20 +391,26 @@ async function onAbandon(pending: Promise<unknown>, close: () => void = closeFor
         @abandon="onAbandon"
       />
 
-      <InquiryEditForm
+      <div
         v-if="editing && !formOpen"
-        ref="editForm"
-        :key="editing.id"
-        :item="editing"
-        @saved="onEdited"
-        @refreshed="replace"
-        @closed="closeEdit"
-        @abandon="(pending: Promise<unknown>) => onAbandon(pending, closeEdit)"
-      />
+        class="overlay"
+      >
+        <InquiryEditForm
+          ref="editForm"
+          :key="editing.id"
+          :item="editing"
+          @saved="onEdited"
+          @refreshed="replace"
+          @closed="closeEdit"
+          @abandon="(pending: Promise<unknown>) => onAbandon(pending, closeEdit)"
+          @register="openForm"
+        />
+      </div>
 
       <InquiryList
         ref="list"
         v-model:tab="tab"
+        :inert="overlay || undefined"
         :items="items"
         :loading="loading"
         :error="listError"
@@ -419,6 +437,11 @@ async function onAbandon(pending: Promise<unknown>, close: () => void = closeFor
 /* 「＋ 登録」は、電話が鳴ってすぐ押せるように、真ん中に大きく置く */
 .actions { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; min-height: 64px; }
 .actions > * { grid-row: 1; }
+/* 下にスクロールしていても、すぐ押せるように、上に残す（登録の欄を開いている間は、ボタンが無いので残さない） */
+.actions.stuck { position: sticky; top: 0; z-index: 8; background: var(--bg); padding: 4px 0; }
+/* 編集の欄を重ねる幕。欄が画面より長い時は、幕の中でスクロールする */
+.overlay { position: fixed; inset: 0; z-index: 20; overflow-y: auto; overscroll-behavior: contain; padding: 14px 12px; background: rgb(0 0 0 / 45%); }
+@media (max-width: 700px) { .actions.stuck { position: static; } }
 .updated { grid-column: 1; }
 .actions .primary { grid-column: 2; min-width: 280px; min-height: 64px; font-size: 1.35em; font-weight: bold; }
 .actions .narrow-only { grid-column: 3; justify-self: end; }

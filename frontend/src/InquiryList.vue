@@ -288,7 +288,7 @@ function statusOf(status: InquiryStatus) {
             </tr>
             <tr
               v-if="openId === item.id"
-              class="detail"
+              :class="['detail', `r-${statusOf(item.status).css}`]"
               data-testid="detail"
             >
               <td colspan="12">
@@ -348,6 +348,7 @@ function statusOf(status: InquiryStatus) {
                   <button
                     v-if="canCancel(item)"
                     type="button"
+                    class="soft-pink"
                     data-testid="cancel-order"
                     :disabled="item.id === editingId || item.id === busyId"
                     @click="emit('status', item, 'cancel')"
@@ -356,6 +357,7 @@ function statusOf(status: InquiryStatus) {
                   </button>
                   <button
                     type="button"
+                    class="dark"
                     data-testid="delete"
                     :disabled="item.id === editingId || item.id === busyId"
                     @click="askDelete(item.id)"
@@ -438,7 +440,15 @@ td { padding: 10px 6px; border-bottom: 1px solid var(--line); overflow-wrap: any
 tr:last-child td { border-bottom: 0; }
 .row { cursor: pointer; }
 .opener { border: 0; border-radius: 6px; padding: 0 4px; background: transparent; text-align: left; }
-.detail td { background: var(--soft); }
+/* 開いた中は、その記録の状態の色にする（どの行の中身かが分かる） */
+.detail.r-s-hold td { background: color-mix(in srgb, var(--hold) 55%, var(--panel)); }
+.detail.r-s-consult td { background: color-mix(in srgb, var(--consult) 55%, var(--panel)); }
+.detail.r-s-accept td { background: color-mix(in srgb, var(--accept) 55%, var(--panel)); }
+.detail.r-s-unpaid td { background: color-mix(in srgb, var(--unpaid) 55%, var(--panel)); }
+.detail.r-s-done td { background: color-mix(in srgb, var(--done) 55%, var(--panel)); }
+/* 取りやめはピンク、削除はログアウトと同じ濃い灰色（押す前に気づける） */
+.soft-pink { background: #fbdce8; border-color: #e5a3bd; }
+.dark { background: #4a4a4a; border-color: #4a4a4a; color: #fff; font-weight: bold; }
 dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; margin: 0 0 10px; }
 dt { color: var(--sub); font-size: 0.85em; }
 dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }

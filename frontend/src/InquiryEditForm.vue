@@ -3,9 +3,10 @@
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import {
   ApiError, fetchInquiries, GoneError, MESSAGE_FAILED, StaleError, UncertainError, updateInquiry,
-  type Inquiry, type InquiryInput,
+  type Inquiry, type InquiryInput, type InquiryStatus,
 } from './api'
 import InquiryFields from './InquiryFields.vue'
+import { STATUS_LABELS } from './order'
 import { formatReceived, METHOD_LABELS, missingFields, WAY_LABELS } from './text'
 
 const props = defineProps<{ item: Inquiry }>()
@@ -14,7 +15,13 @@ const emit = defineEmits<{
   refreshed: [inquiry: Inquiry] // 読み直した最新の内容（一覧の行も直す）
   closed: []
   abandon: [pending: Promise<unknown>] // 返事を待つ間に閉じた（保存されるかもしれない）
+  register: [] // 編集の途中で、電話が来た
 }>()
+
+// 見出しの帯の色（一覧の状態の色と同じ）
+const STATUS_COLOR: Record<InquiryStatus, string> = {
+  ON_HOLD: 'var(--hold)', CONSULTING: 'var(--consult)', ACCEPTED: 'var(--accept)', UNPAID: 'var(--unpaid)', DONE: 'var(--done)',
+}
 
 const LABELS: Record<keyof InquiryInput, string> = {
   name: 'お名前', phone: '電話番号', requestDetail: '用件', budget: '予算', pickupDate: '受取日', pickupTime: '受取の時刻',
@@ -269,6 +276,24 @@ defineExpose({ requestClose })
     @keydown="onKey"
     @focusin="rememberInput"
   >
+    <!-- 登録の欄と取り違えないように、「編集中」と、だれの記録かを、状態の色の帯で出す -->
+    <div
+      class="title"
+      :style="{ background: STATUS_COLOR[status] }"
+    >
+      <h2>
+        編集中: {{ item.customerName || '（名前なし）' }}　{{ item.phone }}
+        <span class="state">{{ STATUS_LABELS[status] }}</span>
+      </h2>
+      <button
+        type="button"
+        data-testid="register-from-edit"
+        @click="emit('register')"
+      >
+        ＋ 登録（電話が来た）
+      </button>
+    </div>
+
     <!-- 欄が長いので、同じボタンを上と下の両方に置く -->
     <div class="top">
       <p
@@ -422,7 +447,10 @@ defineExpose({ requestClose })
 </template>
 
 <style scoped>
-.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px; max-width: 1076px; margin: 10px auto; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px; max-width: 1076px; margin: 0 auto; }
+.title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: -18px -18px 12px; padding: 10px 18px; border-radius: 17px 17px 0 0; }
+.title h2 { margin: 0; font-size: 1.15em; overflow-wrap: anywhere; }
+.state { margin-left: 8px; padding: 1px 10px; border: 1px solid var(--sub); border-radius: 6px; font-size: 0.85em; white-space: nowrap; }
 /* 保存のボタンは真ん中。案内の文は上の行、「やめる」は右 */
 .top { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-bottom: 12px; }
 .need { align-self: stretch; margin: 0; font-weight: bold; }

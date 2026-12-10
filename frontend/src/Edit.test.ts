@@ -197,6 +197,16 @@ describe('画面: 書き足し', () => {
     expect(v.has('[data-testid="submit-consult-top"]')).toBe(false)
   })
 
+  it('編集は重ねて出し、後ろは触れない。見出しに「編集中」と相手が出る', async () => {
+    const v = await openEdit(record({}))
+    expect(v.element.querySelector('.overlay h2')?.textContent).toContain('編集中: 花子')
+    expect(v.element.querySelector('.brand')?.hasAttribute('inert')).toBe(true)
+    expect(v.has('[data-testid="register-from-edit"]')).toBe(true)
+    v.click('cancel')
+    await vi.waitFor(() => expect(v.has('.overlay')).toBe(false))
+    expect(v.element.querySelector('.brand')?.hasAttribute('inert')).toBe(false)
+  })
+
   it('開くボタンの言葉は「編集」だけ', async () => {
     const v = await openList(record({}))
     expect(v.text('edit').trim()).toBe('編集')
