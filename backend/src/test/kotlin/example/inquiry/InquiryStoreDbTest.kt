@@ -114,6 +114,26 @@ class InquiryStoreDbTest {
     }
 
     @Test
+    fun `書き足しの欄（用件・予算・受取日・時刻）は、空のままでも登録でき、上限まで入る`() {
+        store.add(NewInquiry(null, "09000000000"), LocalDateTime.parse("2026-12-09T21:30:00"))
+        val empty = "request_detail IS NULL AND budget IS NULL AND pickup_date IS NULL AND pickup_time IS NULL"
+        assertEquals(1L, jdbc.sql("SELECT COUNT(*) FROM inquiries WHERE $empty").query(Long::class.java).single())
+
+        jdbc.sql(
+            "UPDATE inquiries SET request_detail = REPEAT('あ', 100), budget = REPEAT('あ', 20), " +
+                "pickup_date = '2026-12-24', pickup_time = REPEAT('あ', 20)",
+        ).update()
+        for (sql in listOf(
+            "UPDATE inquiries SET request_detail = REPEAT('あ', 101)",
+            "UPDATE inquiries SET budget = REPEAT('あ', 21)",
+            "UPDATE inquiries SET pickup_time = REPEAT('あ', 21)",
+            "UPDATE inquiries SET pickup_date = '2026-02-30'",
+        )) {
+            assertFailsWith<DataAccessException>(sql) { jdbc.sql(sql).update() }
+        }
+    }
+
+    @Test
     fun `登録から一覧まで、窓口を通して本物の DB で動く`() {
         val before = LocalDateTime.now(InquiryService.APP_ZONE).minusSeconds(5)
         mockMvc.perform(
