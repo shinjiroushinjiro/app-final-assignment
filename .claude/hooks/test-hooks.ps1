@@ -59,7 +59,9 @@ $q = 'require-pr-checks.ps1'
 $OutputEncoding = New-Object System.Text.UTF8Encoding($false) # 日本語を、そのままフックに渡す
 $h1 = '## ' + (-join [char[]](0x6587, 0x66F8, 0x306E, 0x78BA, 0x8A8D)) # 文書の確認
 $h2 = '## ' + (-join [char[]](0x5931, 0x6557, 0x306E, 0x5834, 0x9762)) # 失敗の場面
-$full = "Closes #1`n$h1`nok`n$h2`nok"
+$h3 = '## ' + (-join [char[]](0x8981, 0x4EF6, 0x3068, 0x306E, 0x5BFE, 0x5FDC)) # 要件との対応
+$full = "Closes #1`n$h3`nok`n$h1`nok`n$h2`nok"
+Test-Hook $q $onBranch block "gh pr create --title a --body `"$h1`nok`n$h2`nok`""
 $bodyPath = Join-Path $base 'body.md'
 [System.IO.File]::WriteAllText($bodyPath, $full)
 Test-Hook $q $onBranch pass "gh pr create --title a --body `"$full`""
