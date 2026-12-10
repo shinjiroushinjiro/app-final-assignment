@@ -1,9 +1,9 @@
--- 画面を試す・写真を撮るための見本（全部架空）。今の決まりに合う内容だけを入れる。
+-- 画面を試す・写真や動画を撮るための見本（全部架空）。今ある機能が一通り映るように並べる。
 -- 注意: 問い合わせを【全部消して】入れ直す。残したい記録がある時は、先に写しを作る。
 -- 使い方（DB を起動してから、このリポジトリの一番上で）:
 --   docker exec -i inquiry-db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql --default-character-set=utf8mb4 -u"$MYSQL_USER" "$MYSQL_DATABASE"' < db/sample-data.sql
 
--- 日本時間の今。受取日は今日から数えるので、いつ入れても「今日」「期限切れ」が出る
+-- 日本時間の今。受取日は今日から数えるので、いつ入れても「今日」「過ぎた」が出る
 SET @now = CONVERT_TZ(UTC_TIMESTAMP(), '+00:00', '+09:00');
 SET @today = DATE(@now);
 
@@ -15,38 +15,35 @@ INSERT INTO inquiries
      receive_way, postal_code, prefecture, city, building, payment_method, paid, card_message, no_card,
      received_by, consulting, call_requested, call_memo, memo, cancelled)
 VALUES
--- 受付中: 全部の欄がそろっている
-('見本 さくら', '000-0000-0001', 'ACCEPTED', @now - INTERVAL 3 DAY, '花束（誕生日）', '5000円', @today, '午前中',
- 'VISIT', NULL, NULL, NULL, NULL, 'CASH', 0, 'お誕生日おめでとう', 0, '花村', 0, 0, NULL, 'ピンク系でまとめる', 0),
-('見本 はると', '000-0000-0002', 'ACCEPTED', @now - INTERVAL 5 DAY, 'アレンジ（開店祝い）', '15000円', @today + INTERVAL 1 DAY, '13〜14時',
- 'DELIVERY', '000-0000', '架空県', '架空市みどり町1-2', '見本ビル 1階', 'TRANSFER', 1, '祝 開店', 0, '森', 0, 0, NULL, '立て札は赤字。配達の前に在庫を確認', 0),
-('見本 ゆい', '000-0000-0003', 'ACCEPTED', @now - INTERVAL 1 DAY, '花束（送別）', '3000円', @today + INTERVAL 3 DAY, '17:30',
- 'VISIT', NULL, NULL, NULL, NULL, 'QR', 1, NULL, 1, '花村', 0, 0, NULL, NULL, 0),
-('架空商店 見本', '000-0000-0004', 'ACCEPTED', @now - INTERVAL 2 DAY, 'スタンド花', '20000円', @today + INTERVAL 7 DAY, '9〜10時',
+-- 受付中で、受取日が過ぎた（札と受取日時が赤枠）
+('見本 さくら', '000-0000-0001', 'ACCEPTED', @now - INTERVAL 5 DAY, '花束（誕生日）', '5000円', @today - INTERVAL 1 DAY, '午前中',
+ 'VISIT', NULL, NULL, NULL, NULL, 'CASH', 0, NULL, 1, '花村', 0, 0, NULL, '来店が遅れている。夕方に確かめる', 0),
+-- 受付中で、受取日が今日（赤の下線）。配達（赤の線）とお届け先
+('見本 はると', '000-0000-0002', 'ACCEPTED', @now - INTERVAL 3 DAY, 'アレンジ（開店祝い）', '15000円', @today, '13〜14時',
+ 'DELIVERY', '000-0000', '架空県', '架空市みどり町1-2', '見本ビル 1階', 'TRANSFER', 1, '祝 開店', 0, '森', 0, 0, NULL, '立て札は赤字', 0),
+-- 受付中で、今日の来店。メッセージカードあり
+('見本 ゆい', '000-0000-0003', 'ACCEPTED', @now - INTERVAL 1 DAY, '花束（送別）', '3000円', @today, '17:30',
+ 'VISIT', NULL, NULL, NULL, NULL, 'QR', 1, 'ありがとうございました', 0, '花村', 0, 0, NULL, NULL, 0),
+-- 受付中で、先の日の配達
+('架空商店 見本', '000-0000-0004', 'ACCEPTED', @now - INTERVAL 2 DAY, 'スタンド花', '20000円', @today + INTERVAL 5 DAY, '9〜10時',
  'DELIVERY', '000-0000', '架空県', '架空市あおば通3-4', NULL, 'TRANSFER', 0, '祝 十周年', 0, '花村', 0, 0, NULL, '回収は翌日の夕方', 0),
--- 保留: 抜けがある・こちらから電話する
+-- 保留: 電話番号だけ残して、こちらから電話する
 (NULL, '000-0000-0005', 'ON_HOLD', @now - INTERVAL 2 HOUR, NULL, NULL, NULL, NULL,
  NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, 1, '森', 0, 1, '着信あり。掛け直す', NULL, 0),
-('見本 あおい', '000-0000-0006', 'ON_HOLD', @now - INTERVAL 1 DAY, '花束', '4000円', NULL, NULL,
- 'VISIT', NULL, NULL, NULL, NULL, NULL, 0, NULL, 1, '花村', 0, 0, NULL, '受取日は家族と相談して連絡くれる', 0),
-('見本 りく', '000-0000-0007', 'ON_HOLD', @now - INTERVAL 4 DAY, '鉢植え（胡蝶蘭）', '12000円', @today - INTERVAL 1 DAY, '午後中',
- 'VISIT', NULL, NULL, NULL, NULL, 'CASH', 0, NULL, 1, '森', 0, 1, '色の在庫を確かめて電話する', NULL, 0),
-('見本 ひな', '000-0000-0008', 'ON_HOLD', @now - INTERVAL 5 HOUR, '仏花', NULL, @today + INTERVAL 2 DAY, NULL,
- NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, 1, '森', 0, 0, NULL, '予算は来店の時に聞く', 0),
-('見本 そうた', '000-0000-0009', 'ON_HOLD', @now - INTERVAL 6 HOUR, NULL, NULL, @today + INTERVAL 10 DAY, NULL,
- NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, 1, '花村', 0, 0, NULL, NULL, 0),
+-- 保留: 抜けがある（編集で埋めると受付中になる）
+('見本 あおい', '000-0000-0006', 'ON_HOLD', @now - INTERVAL 5 HOUR, '花束', NULL, NULL, NULL,
+ NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, 1, '森', 0, 0, NULL, '受取日は家族と相談して連絡をくれる', 0),
 -- 相談中: まだ頼むか決まっていない
-('見本 めい', '000-0000-0010', 'CONSULTING', @now - INTERVAL 1 DAY, '結婚式のブーケ', NULL, NULL, NULL,
- NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, 1, '花村', 1, 1, '金曜ごろ電話する', '白と緑が希望。写真を送ってもらう', 0),
-('見本 いつき', '000-0000-0011', 'CONSULTING', @now - INTERVAL 3 DAY, '定期のお花', '月3000円', NULL, NULL,
- NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, 1, '森', 1, 0, NULL, '曜日は考え中', 0),
+('見本 めい', '000-0000-0007', 'CONSULTING', @now - INTERVAL 1 DAY, '結婚式のブーケ', NULL, NULL, NULL,
+ NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, 1, '花村', 1, 1, '金曜ごろ電話する', '白と緑が希望', 0),
 -- 未払い: 渡したが、支払いがまだ
-('見本 かえで', '000-0000-0012', 'UNPAID', @now - INTERVAL 8 DAY, '花束（記念日）', '6000円', @today - INTERVAL 2 DAY, '18時以降',
+('見本 かえで', '000-0000-0008', 'UNPAID', @now - INTERVAL 8 DAY, '花束（記念日）', '6000円', @today - INTERVAL 2 DAY, '18時以降',
  'VISIT', NULL, NULL, NULL, NULL, 'CASH', 0, 'いつもありがとう', 0, '花村', 0, 0, NULL, '次の来店で支払い', 0),
--- 完了と、取りやめ
-('見本 なぎ', '000-0000-0013', 'DONE', @now - INTERVAL 12 DAY, 'アレンジ（お見舞い）', '4000円', @today - INTERVAL 6 DAY, '10〜11時',
+-- 完了。「見本 さくら」の前の注文（登録の時に、名前と電話番号を呼び出せる）
+('見本 さくら', '000-0000-0001', 'DONE', @now - INTERVAL 40 DAY, 'アレンジ（お見舞い）', '4000円', @today - INTERVAL 36 DAY, '10〜11時',
  'VISIT', NULL, NULL, NULL, NULL, 'QR', 1, NULL, 1, '森', 0, 0, NULL, '香りの強い花は避けた', 0),
-('見本 こはる', '000-0000-0014', 'DONE', @now - INTERVAL 9 DAY, '花束', '3000円', @today - INTERVAL 3 DAY, '午前中',
+-- 取りやめ（完了の中に残る）
+('見本 こはる', '000-0000-0009', 'DONE', @now - INTERVAL 9 DAY, '花束', '3000円', @today - INTERVAL 3 DAY, '午前中',
  'VISIT', NULL, NULL, NULL, NULL, 'CASH', 0, NULL, 1, '花村', 0, 0, NULL, '都合が悪くなり取りやめ', 1);
 
 COMMIT;
