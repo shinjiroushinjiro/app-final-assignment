@@ -10,13 +10,15 @@ let current: { unmount: () => void } | undefined
 function open() {
   const onSaved = vi.fn()
   const onCancel = vi.fn()
-  const view = mount(InquiryForm, { onSaved, onCancel })
+  const onUncertain = vi.fn()
+  const onAbandon = vi.fn()
+  const view = mount(InquiryForm, { onSaved, onCancel, onUncertain, onAbandon })
   current = view
   const name = pick<HTMLInputElement>(view.element, 'input[name="name"]')
   const phone = pick<HTMLInputElement>(view.element, 'input[name="phone"]')
   const submit = () => pick<HTMLButtonElement>(view.element, '[data-testid="submit"]')
   const cancel = () => pick<HTMLButtonElement>(view.element, '[data-testid="cancel"]')
-  return { view, name, phone, submit, cancel, onSaved, onCancel }
+  return { view, name, phone, submit, cancel, onSaved, onCancel, onUncertain, onAbandon }
 }
 const settle = () => vi.waitFor(() => undefined, { interval: 1 })
 
@@ -124,15 +126,14 @@ describe('登録の欄: 保存', () => {
     expect(onSaved).not.toHaveBeenCalled()
   })
 
-  it('通信に失敗しても、内部の情報は出さず、入力を残す', async () => {
+  it('返事が来なかった時は、押し直せないよう、「保存できたか分からない」と知らせて閉じてもらう', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('boom: internal')))
-    const { phone, submit, view } = open()
+    const { phone, submit, onSaved, onUncertain } = open()
     type(phone, '09000000000')
     submit().click()
-    const error = await vi.waitFor(() => pick<HTMLElement>(view.element, '[data-testid="form-error"]'))
-    expect(error.textContent).toContain('つながりません')
-    expect(error.textContent).not.toContain('boom')
-    expect(phone.value).toBe('09000000000')
+    await vi.waitFor(() => expect(onUncertain).toHaveBeenCalledTimes(1))
+    expect(onSaved).not.toHaveBeenCalled()
+    expect(JSON.stringify(onUncertain.mock.calls)).not.toContain('boom')
   })
 
   it('次の登録の時、前のエラーは消える', async () => {
@@ -176,6 +177,63 @@ describe('登録の欄: やめる', () => {
     await vi.waitFor(() => pick(view.element, '[data-testid="drop"]'))
     pick<HTMLButtonElement>(view.element, '[data-testid="drop"]').click()
     expect(onCancel).toHaveBeenCalledTimes(1)
+  })
+
+  it('書きかけの確認が出たら、「続ける」にカーソルが移り、Esc で「続ける」に戻れる', async () => {
+    const { name, cancel, onCancel, view } = open()
+    type(name, '花子')
+    cancel().click()
+    const keep = await vi.waitFor(() => pick<HTMLButtonElement>(view.element, '[data-testid="keep"]'))
+    await vi.waitFor(() => expect(document.activeElement).toBe(keep))
+    press(keep, 'Escape')
+    await vi.waitFor(() => expect(view.element.querySelector('[role="alertdialog"]')).toBeNull())
+    expect(onCancel).not.toHaveBeenCalled()
+    expect(name.value).toBe('花子')
+  })
+
+  it('Esc で、何も打っていなければ閉じ、書きかけがあれば確認を出す', async () => {
+    const first = open()
+    press(first.name, 'Escape')
+    expect(first.onCancel).toHaveBeenCalledTimes(1)
+    first.view.unmount()
+    document.body.innerHTML = ''
+    const second = open()
+    type(second.name, '花子')
+    press(second.name, 'Escape')
+    await vi.waitFor(() => pick(second.view.element, '[role="alertdialog"]'))
+    expect(second.onCancel).not.toHaveBeenCalled()
+  })
+
+  it('確認を閉じると、直前にいた欄へカーソルが戻る（「続ける」でも Esc でも）', async () => {
+    const { name, phone, cancel, view } = open()
+    const ask = async () => {
+      cancel().focus()
+      cancel().click()
+      const keep = await vi.waitFor(() => pick<HTMLButtonElement>(view.element, '[data-testid="keep"]'))
+      await vi.waitFor(() => expect(document.activeElement).toBe(keep))
+      return keep
+    }
+    phone.focus()
+    type(phone, '090')
+    const keep = await ask()
+    keep.click()
+    await vi.waitFor(() => expect(document.activeElement).toBe(phone))
+    name.focus()
+    press(await ask(), 'Escape')
+    await vi.waitFor(() => expect(document.activeElement).toBe(name))
+  })
+
+  it('返事を待つ間に消してやめたら、「やめた」ではなく「保存されたか分からない」側で知らせる', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})))
+    const { phone, submit, cancel, onCancel, onAbandon, view } = open()
+    type(phone, '09000000000')
+    submit().click()
+    await vi.waitFor(() => expect(submit().disabled).toBe(true))
+    cancel().click()
+    const drop = await vi.waitFor(() => pick<HTMLButtonElement>(view.element, '[data-testid="drop"]'))
+    drop.click()
+    expect(onAbandon).toHaveBeenCalledTimes(1)
+    expect(onCancel).not.toHaveBeenCalled()
   })
 
   it('「やめる」は、「登録」と別の列（右端）に置く', () => {

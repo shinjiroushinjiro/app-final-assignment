@@ -102,6 +102,106 @@ describe('画面: 登録', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
+  it('返事が来なかった時は、入力欄を閉じ、一覧を読み直し、確かめるよう知らせる（二重登録を防ぐ）', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(json([]))
+      .mockRejectedValueOnce(new Error('timeout'))
+      .mockResolvedValueOnce(json([item(1, '花子')])) // 実は保存されていた
+    const { element } = await show(fetchMock)
+    pick<HTMLButtonElement>(element, '[data-testid="open-form"]').click()
+    const phone = await vi.waitFor(() => pick<HTMLInputElement>(element, 'input[name="phone"]'))
+    type(phone, '09000000000')
+    pick<HTMLButtonElement>(element, '[data-testid="submit"]').click()
+    const notice = await vi.waitFor(() => pick<HTMLElement>(element, '[data-testid="notice"]'))
+    expect(notice.textContent).toContain('保存できたか分かりません')
+    expect(notice.textContent).toContain('念のため紙にもメモしてください')
+    expect(notice.getAttribute('role')).toBe('status')
+    expect(element.querySelector('form')).toBeNull()
+    await vi.waitFor(() => expect(rows(element)).toHaveLength(1))
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+  })
+
+  it('次に登録の欄を開くと、前の知らせは消える', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(json([]))
+      .mockRejectedValueOnce(new Error('timeout'))
+      .mockResolvedValueOnce(json([]))
+    const { element } = await show(fetchMock)
+    pick<HTMLButtonElement>(element, '[data-testid="open-form"]').click()
+    const phone = await vi.waitFor(() => pick<HTMLInputElement>(element, 'input[name="phone"]'))
+    type(phone, '09000000000')
+    pick<HTMLButtonElement>(element, '[data-testid="submit"]').click()
+    await vi.waitFor(() => pick(element, '[data-testid="notice"]'))
+    pick<HTMLButtonElement>(element, '[data-testid="open-form"]').click()
+    await vi.waitFor(() => expect(element.querySelector('[data-testid="notice"]')).toBeNull())
+  })
+
+  it('登録できた後と、やめた後は、カーソルが「＋ 登録」に戻る（続けて操作できる）', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(json([]))
+      .mockResolvedValueOnce(json(item(1, '花子'), 201))
+    const { element } = await show(fetchMock)
+    const open = () => pick<HTMLButtonElement>(element, '[data-testid="open-form"]')
+    open().click()
+    const phone = await vi.waitFor(() => pick<HTMLInputElement>(element, 'input[name="phone"]'))
+    type(phone, '09000000000')
+    pick<HTMLButtonElement>(element, '[data-testid="submit"]').click()
+    await vi.waitFor(() => expect(element.querySelector('form')).toBeNull())
+    await vi.waitFor(() => expect(document.activeElement).toBe(open()))
+    open().click()
+    await vi.waitFor(() => pick(element, 'form'))
+    pick<HTMLButtonElement>(element, '[data-testid="cancel"]').click()
+    await vi.waitFor(() => expect(element.querySelector('form')).toBeNull())
+    await vi.waitFor(() => expect(document.activeElement).toBe(open()))
+  })
+
+  /** 登録を送り、返事が来ないうちに「書きかけを消してやめる」を押す。返事は answer() で後から返す。 */
+  async function abandonWhileSaving(...later: Response[]) {
+    let answer!: (r: Response) => void
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(json([]))
+      .mockImplementationOnce(() => new Promise<Response>((resolve) => { answer = resolve }))
+    for (const response of later) fetchMock.mockResolvedValueOnce(response)
+    const { element } = await show(fetchMock)
+    pick<HTMLButtonElement>(element, '[data-testid="open-form"]').click()
+    const phone = await vi.waitFor(() => pick<HTMLInputElement>(element, 'input[name="phone"]'))
+    type(phone, '09000000000')
+    pick<HTMLButtonElement>(element, '[data-testid="submit"]').click()
+    pick<HTMLButtonElement>(element, '[data-testid="cancel"]').click()
+    const drop = await vi.waitFor(() => pick<HTMLButtonElement>(element, '[data-testid="drop"]'))
+    drop.click()
+    await vi.waitFor(() => expect(element.querySelector('form')).toBeNull())
+    return { element, fetchMock, answer: (r: Response) => answer(r) }
+  }
+
+  it('保存中にやめたら、すぐ知らせを出し、返事が届いてから一覧を読み直す', async () => {
+    const { element, fetchMock, answer } = await abandonWhileSaving(json([item(1, '花子')]))
+    expect(pick(element, '[data-testid="notice"]').textContent).toContain('保存できたか分かりません')
+    expect(element.textContent).toContain('読み込んでいます')
+    expect(fetchMock).toHaveBeenCalledTimes(2) // 返事の前には読み直さない
+    answer(json(item(1, '花子'), 201))
+    await vi.waitFor(() => expect(rows(element)).toHaveLength(1))
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+  })
+
+  it('読み直しを待つ間に次の登録をしても、その行は古い一覧で消えない', async () => {
+    const { element, answer, fetchMock } = await abandonWhileSaving()
+    let reload!: (r: Response) => void
+    fetchMock
+      .mockImplementationOnce(() => new Promise<Response>((resolve) => { reload = resolve }))
+      .mockResolvedValueOnce(json(item(2, '次郎'), 201))
+    answer(json(item(1, '花子'), 201))
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3))
+    pick<HTMLButtonElement>(element, '[data-testid="open-form"]').click()
+    const phone = await vi.waitFor(() => pick<HTMLInputElement>(element, 'input[name="phone"]'))
+    type(phone, '09000000001')
+    pick<HTMLButtonElement>(element, '[data-testid="submit"]').click()
+    await vi.waitFor(() => expect(element.querySelector('form')).toBeNull())
+    reload(json([item(1, '花子')])) // 次郎を保存する前に読まれた一覧
+    await vi.waitFor(() => expect(rows(element)).toHaveLength(2))
+    expect(rows(element)[0].textContent).toContain('次郎')
+  })
+
   it('やめると、入力欄が閉じて、一覧は変わらない', async () => {
     const { element } = await show(vi.fn().mockResolvedValue(json([item(1, '太郎')])))
     pick<HTMLButtonElement>(element, '[data-testid="open-form"]').click()

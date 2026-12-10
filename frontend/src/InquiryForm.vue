@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import { ApiError, MESSAGE_FAILED, registerInquiry, type Inquiry } from './api'
+import { computed, nextTick, onMounted, ref } from 'vue'
+import { ApiError, MESSAGE_FAILED, registerInquiry, UncertainError, type Inquiry } from './api'
 import { toHalfWidth } from './text'
 
 const emit = defineEmits<{
   saved: [inquiry: Inquiry]
   cancel: []
+  uncertain: [] // 返事が来ず、保存されたか分からない（押し直さず、一覧を確かめてもらう）
+  abandon: [pending: Promise<unknown>] // 返事を待つ間に閉じた（保存されるかもしれない）
 }>()
 
 const name = ref('')
@@ -15,6 +17,10 @@ const message = ref('')
 const askDiscard = ref(false)
 const nameInput = ref<HTMLInputElement | null>(null)
 const phoneInput = ref<HTMLInputElement | null>(null)
+const keepButton = ref<HTMLButtonElement | null>(null)
+
+let pending: Promise<Inquiry> | null = null // 送って、返事を待っている登録
+let lastInput: HTMLInputElement | null = null // 直前にいた欄（確認を閉じた後に戻る）
 
 // 書きかけ（打ったが、まだ保存していない）
 const dirty = computed(() => name.value !== '' || phone.value !== '')
@@ -31,6 +37,13 @@ function fixPhone() {
  * 欄の中の Enter で、意図せず登録されないように、送信はボタンを押した時だけにする。
  */
 function onEnter(event: KeyboardEvent) {
+  // Esc: 確認が出ていれば「続ける」に戻り、無ければ、やめる（書きかけがあれば確認が出る）
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    if (askDiscard.value) keepEditing()
+    else cancel()
+    return
+  }
   // keyCode 229 は、変換中の Enter（Safari など、isComposing が間に合わない場合の備え）
   if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return
   if (!(event.target instanceof HTMLInputElement)) return // ボタンの上の Enter は、そのボタンを押す
@@ -44,20 +57,48 @@ async function submit() {
   saving.value = true
   message.value = ''
   try {
-    emit('saved', await registerInquiry({ name: name.value, phone: phone.value }))
+    pending = registerInquiry({ name: name.value, phone: phone.value })
+    emit('saved', await pending)
   } catch (e) {
+    if (e instanceof UncertainError) {
+      // 押し直すと二重になるので、閉じて、一覧を確かめてもらう
+      emit('uncertain')
+      return
+    }
     // 入力は残したまま、理由を出す。内部の情報は出さない
     message.value = e instanceof ApiError ? e.message : MESSAGE_FAILED
     phoneInput.value?.focus()
   } finally {
+    pending = null
     saving.value = false
   }
 }
 
+/** 入力欄を閉じる。返事を待っている間なら、「やめた」とは言えない（保存されるかもしれない）。 */
+function close() {
+  if (pending) emit('abandon', pending)
+  else emit('cancel')
+}
+
+/** 書きかけの確認を閉じて、直前にいた欄へ戻る。 */
+function keepEditing() {
+  askDiscard.value = false
+  void nextTick(() => (lastInput ?? nameInput.value)?.focus())
+}
+
+function rememberInput(event: FocusEvent) {
+  if (event.target instanceof HTMLInputElement) lastInput = event.target
+}
+
 /** やめる。書きかけがあれば、消す前に確かめる。 */
 function cancel() {
-  if (dirty.value) askDiscard.value = true
-  else emit('cancel')
+  if (!dirty.value) {
+    close()
+    return
+  }
+  askDiscard.value = true
+  // キーボードで続けられるよう、「続ける」にカーソルを移す（間違って消さない側）
+  void nextTick(() => keepButton.value?.focus())
 }
 </script>
 
@@ -68,6 +109,7 @@ function cancel() {
     autocomplete="off"
     @submit.prevent="submit"
     @keydown="onEnter"
+    @focusin="rememberInput"
   >
     <div class="grid">
       <label>
@@ -109,16 +151,17 @@ function cancel() {
     >
       <p>書きかけがあります。やめると、打った内容は消えます。</p>
       <button
+        ref="keepButton"
         type="button"
         data-testid="keep"
-        @click="askDiscard = false"
+        @click="keepEditing"
       >
         続ける
       </button>
       <button
         type="button"
         data-testid="drop"
-        @click="emit('cancel')"
+        @click="close"
       >
         書きかけを消してやめる
       </button>
