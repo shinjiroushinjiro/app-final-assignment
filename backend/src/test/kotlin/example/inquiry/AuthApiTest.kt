@@ -16,6 +16,7 @@ import org.springframework.mock.web.MockHttpSession
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.ResultActions
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
@@ -138,6 +139,17 @@ class AuthApiTest {
     @Test
     fun `ログインしていないと、合言葉があっても書けない`() {
         send("/api/inquiries", """{"phone":"090-0000-0000"}""").andExpect(status().isUnauthorized)
+    }
+
+    @Test
+    fun `削除と取りやめも、ログインと合言葉が要る`() {
+        send("/api/inquiries/1/cancel", """{"version":1}""").andExpect(status().isUnauthorized)
+        val token = csrf()
+        mockMvc.perform(
+            delete("/api/inquiries/1?version=1").local().cookie(token).header("X-XSRF-TOKEN", token.value),
+        ).andExpect(status().isUnauthorized)
+        mockMvc.perform(delete("/api/inquiries/1?version=1").local().session(loggedIn()))
+            .andExpect(status().isForbidden)
     }
 
     @Test
