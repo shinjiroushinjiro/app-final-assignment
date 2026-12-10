@@ -1,0 +1,254 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import App from './App.vue'
+import { mount, pick, press, type } from './testing'
+import { formatPickup, missingFields, todayInJapan } from './text'
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+const record = (over: Record<string, unknown> = {}) => ({
+  id: 1, customerName: '花子', phone: '09000000000', status: 'ON_HOLD', receivedAt: '2026-12-09T21:30:00',
+  requestDetail: null, budget: null, pickupDate: null, pickupTime: null, version: 1, ...over,
+})
+const full = { requestDetail: '花束', budget: '3000円', pickupDate: '2027-12-24', pickupTime: '午前中' }
+
+let current: { unmount: () => void } | undefined
+afterEach(() => {
+  current?.unmount()
+  current = undefined
+  vi.unstubAllGlobals()
+  document.body.innerHTML = ''
+})
+
+/** 一覧を出して、1 件目を開き、編集の欄を出す。replies は、一覧の後の返事（順番どおり）。 */
+async function openEdit(item = record(), ...replies: (Response | Error | Promise<Response>)[]) {
+  const fetchMock = vi.fn().mockResolvedValueOnce(json([item]))
+  for (const reply of replies) {
+    fetchMock.mockImplementationOnce(() => (reply instanceof Error ? Promise.reject(reply) : Promise.resolve(reply)))
+  }
+  vi.stubGlobal('fetch', fetchMock)
+  const view = mount(App)
+  current = view
+  const element = view.element
+  const get = <T extends Element = HTMLButtonElement>(selector: string) => pick<T>(element, selector)
+  const has = (selector: string) => element.querySelector(selector) !== null
+  await vi.waitFor(() => get('[data-testid="row"]'))
+  get('[data-testid="row"]').click()
+  await vi.waitFor(() => get('[data-testid="edit"]'))
+  get('[data-testid="edit"]').click()
+  await vi.waitFor(() => get('form'))
+  const input = (name: string) => get<HTMLInputElement>(`input[name="${name}"]`)
+  const click = (testid: string) => get(`[data-testid="${testid}"]`).click()
+  const text = (testid: string) => get(`[data-testid="${testid}"]`).textContent ?? ''
+  const sent = (call: number) => JSON.parse(fetchMock.mock.calls[call][1].body as string)
+  const closed = () => vi.waitFor(() => expect(has('form')).toBe(false))
+  const shown = (testid: string) => vi.waitFor(() => get(`[data-testid="${testid}"]`))
+  return { element, fetchMock, get, has, input, click, text, sent, closed, shown }
+}
+
+describe('画面: 書き足し', () => {
+  it('開くと、足りない項目を示し、最初の空の欄にカーソルがある', async () => {
+    const v = await openEdit()
+    expect(v.text('need')).toContain('用件・予算・受取日・受取の時刻')
+    expect(v.text('need')).not.toContain('お名前')
+    expect(document.activeElement).toBe(v.input('requestDetail'))
+  })
+
+  it('Enter で次の欄に移り、送信しない。変換中の Enter では移らない', async () => {
+    const v = await openEdit()
+    press(v.input('requestDetail'), 'Enter', true)
+    expect(document.activeElement).toBe(v.input('requestDetail'))
+    press(v.input('requestDetail'), 'Enter')
+    expect(document.activeElement).toBe(v.input('budget'))
+    expect(v.fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('保存すると、版の番号と全部の欄を送り、行が受付中になって、カーソルが行に戻る', async () => {
+    const saved = record({ ...full, status: 'ACCEPTED', version: 2 })
+    const v = await openEdit(record(), json(saved))
+    type(v.input('requestDetail'), '花束')
+    type(v.input('budget'), '3000円')
+    type(v.input('pickupDate'), '2027-12-24')
+    v.click('slot')
+    await v.shown('slots')
+    v.get('[data-slot="午前中"]').click()
+    await vi.waitFor(() => expect(v.text('need')).toContain('受付中」になります'))
+    v.click('submit')
+    await v.closed()
+    expect(v.sent(1)).toEqual({ version: 1, name: '花子', phone: '09000000000', ...full })
+    expect(v.fetchMock.mock.calls[1][0]).toBe('/api/inquiries/1')
+    expect(v.text('row')).toContain('受付中')
+    expect(v.text('row')).toContain('2027/12/24 午前中')
+    await vi.waitFor(() => expect(document.activeElement).toBe(v.get('[data-row="1"]')))
+  })
+
+  it('入力を断られたら、理由を出して、打った内容を残す。直して保存し直せる', async () => {
+    const v = await openEdit(record(), json({ message: '予算は 20 文字までです' }, 400), json(record({ version: 2 })))
+    type(v.input('budget'), '3000円')
+    v.click('submit')
+    await v.shown('form-error')
+    expect(v.text('form-error')).toContain('予算は 20 文字まで')
+    expect(v.input('budget').value).toBe('3000円')
+    expect(v.has('[data-testid="reload"]')).toBe(false)
+    v.click('submit')
+    await v.closed()
+  })
+
+  it('古い内容だったら、読み込むと、直していない欄は最新になり、直した欄は残る。もう一度保存できる', async () => {
+    const latest = record({ requestDetail: 'アレンジ', budget: '5000円', version: 3 })
+    const v = await openEdit(record(), json({ message: 'ほかで変更されています。読み直してください' }, 409),
+      json([latest]), json({ ...latest, budget: '3000円', version: 4 }))
+    type(v.input('budget'), '3000円')
+    v.click('submit')
+    await v.shown('reload')
+    expect(v.text('form-error')).toContain('ほかで変更されています')
+    v.click('reload')
+    await v.shown('conflicts')
+    expect(v.input('requestDetail').value).toBe('アレンジ')
+    expect(v.input('budget').value).toBe('3000円')
+    expect(v.text('conflicts')).toContain('予算（保存されていた内容: 5000円）')
+    v.click('submit')
+    await v.closed()
+    expect(v.sent(3).version).toBe(3)
+    expect(v.sent(3).requestDetail).toBe('アレンジ')
+  })
+
+  it('返事が来なかったら、閉じずに確かめる手段を出す。保存されていれば、そう伝える', async () => {
+    const stored = record({ budget: '3000円', version: 2 })
+    const v = await openEdit(record(), new Error('timeout'), json([stored]))
+    type(v.input('budget'), '3000円')
+    v.click('submit')
+    await v.shown('reload')
+    expect(v.text('form-error')).toContain('保存できたか分かりません')
+    v.click('reload')
+    await vi.waitFor(() => expect(v.text('form-error')).toContain('保存されていました'))
+    v.click('cancel') // 書きかけは無いので、確認は出ない
+    await v.closed()
+    expect(v.text('row')).toContain('保留')
+  })
+
+  it('読み込みも失敗したら、理由を出し、もう一度読み込める', async () => {
+    const v = await openEdit(record(), new Error('timeout'), new Error('still'), json([record()]))
+    type(v.input('budget'), '3000円')
+    v.click('submit')
+    await v.shown('reload')
+    v.click('reload')
+    await vi.waitFor(() => expect(v.text('form-error')).toContain('つながりません'))
+    expect(v.input('budget').value).toBe('3000円')
+    v.click('reload')
+    await vi.waitFor(() => expect(v.text('form-error')).toContain('もう一度「保存」'))
+  })
+
+  it('削除されていたら、保存を押せなくする。やめることはできる', async () => {
+    const v = await openEdit(record(), json({ message: 'この記録は削除されています' }, 404))
+    type(v.input('budget'), '3000円')
+    v.click('submit')
+    await vi.waitFor(() => expect(v.get('[data-testid="submit"]').disabled).toBe(true))
+    expect(v.text('form-error')).toContain('削除されています')
+    v.click('cancel')
+    await v.shown('drop')
+    v.click('drop')
+    await v.closed()
+  })
+
+  it('保存中は、もう一度送らない。やめたら知らせを出し、返事の後に読み直す', async () => {
+    let answer!: (r: Response) => void
+    const slow = new Promise<Response>((resolve) => { answer = resolve })
+    const stored = record({ budget: '3000円', version: 2 })
+    const v = await openEdit(record(), slow, json([stored]))
+    type(v.input('budget'), '3000円')
+    v.click('submit')
+    v.click('submit')
+    await vi.waitFor(() => expect(v.input('budget').matches(':disabled')).toBe(true)) // 保存中は打てない
+    v.click('cancel')
+    await v.shown('drop')
+    v.click('drop')
+    await v.closed()
+    expect(v.text('notice')).toContain('保存できたか分かりません')
+    expect(v.fetchMock).toHaveBeenCalledTimes(2)
+    answer(json(stored))
+    await vi.waitFor(() => expect(v.fetchMock).toHaveBeenCalledTimes(3))
+  })
+
+  it('書きかけがある時にやめると確認し、「続ける」で元の欄に戻る。Esc でも同じ', async () => {
+    const v = await openEdit()
+    v.input('budget').focus()
+    type(v.input('budget'), '3000円')
+    press(v.input('budget'), 'Escape')
+    await v.shown('keep')
+    v.click('keep')
+    await vi.waitFor(() => expect(document.activeElement).toBe(v.input('budget')))
+    expect(v.input('budget').value).toBe('3000円')
+  })
+
+  it('編集の途中でも「＋ 登録」を押せる。書きかけは確かめてから消し、登録の欄にカーソルが行く', async () => {
+    const v = await openEdit()
+    type(v.input('budget'), '3000円')
+    v.click('open-form')
+    await v.shown('drop')
+    v.click('drop')
+    await vi.waitFor(() => expect(v.has('input[name="requestDetail"]')).toBe(false))
+    await vi.waitFor(() => expect(document.activeElement).toBe(v.input('name')))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(document.activeElement).toBe(v.input('name'))
+    expect(v.get('[data-testid="edit"]').disabled).toBe(true)
+  })
+
+  it('受取日が打ちかけの時は、送らずに知らせる（前の日付を黙って消さない）', async () => {
+    const v = await openEdit(record({ pickupDate: '2027-12-24' }))
+    const date = v.input('pickupDate')
+    Object.defineProperty(date, 'validity', { value: { badInput: true } })
+    v.click('submit')
+    await v.shown('form-error')
+    expect(v.text('form-error')).toContain('最後まで入っていません')
+    expect(v.fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('過ぎた受取日は注意を出す', async () => {
+    const v = await openEdit()
+    type(v.input('pickupDate'), '2020-01-01')
+    await v.shown('past')
+  })
+
+  it('時刻指定は Enter で決定し、もう一度押すと取り消す。Esc は一覧だけ閉じる', async () => {
+    const v = await openEdit()
+    v.click('slot')
+    await v.shown('slots')
+    press(v.get('[data-testid="slot"]'), 'Escape')
+    await vi.waitFor(() => expect(v.has('[data-testid="slots"]')).toBe(false))
+    expect(v.has('form')).toBe(true)
+    v.click('exact')
+    await vi.waitFor(() => expect(document.activeElement).toBe(v.input('pickupTime')))
+    type(v.input('pickupTime'), '17:00')
+    press(v.input('pickupTime'), 'Enter')
+    await vi.waitFor(() => expect(v.text('slot')).toContain('17:00（時刻指定）'))
+    v.click('exact')
+    await vi.waitFor(() => expect(v.text('slot')).toContain('時刻を選ぶ'))
+  })
+
+  it('行を開くと内容と足りない項目が出て、もう一度押すと閉じる', async () => {
+    const v = await openEdit()
+    v.click('cancel')
+    await v.closed()
+    expect(v.text('detail')).toContain('12月9日')
+    expect(v.text('need-row')).toContain('用件')
+    v.click('row')
+    await vi.waitFor(() => expect(v.has('[data-testid="detail"]')).toBe(false))
+  })
+})
+
+describe('文字の整え', () => {
+  it('足りない項目は、空白だけも空と数える', () => {
+    expect(missingFields({ name: ' 　', ...full })).toEqual(['お名前'])
+    expect(missingFields({ name: '花子', ...full })).toEqual([])
+  })
+
+  it('受取日時は、今年なら月日だけ。無ければ「未記入」', () => {
+    expect(formatPickup('2026-12-24', '午前中', 2026)).toBe('12/24 午前中')
+    expect(formatPickup('2027-01-05', null, 2026)).toBe('2027/1/5')
+    expect(formatPickup(null, null)).toBe('未記入')
+  })
+
+  it('今日は日本時間で決める', () => {
+    expect(todayInJapan(new Date('2026-12-09T15:30:00Z'))).toBe('2026-12-10')
+  })
+})

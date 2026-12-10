@@ -1,12 +1,38 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import type { Inquiry, InquiryStatus } from './api'
-import { formatReceived } from './text'
+import { formatPickup, formatReceived, missingFields } from './text'
 
 defineProps<{
   items: Inquiry[]
   loading: boolean
   error: string
+  canEdit: boolean // 登録の欄を開いている間は、編集を始めない
 }>()
+const emit = defineEmits<{ edit: [inquiry: Inquiry] }>()
+
+const openId = ref<number | null>(null)
+const table = ref<HTMLTableElement | null>(null)
+
+function toggle(id: number) {
+  openId.value = openId.value === id ? null : id
+}
+
+/** 保存や「やめる」の後、開いていた行にカーソルを戻す。 */
+function focusRow(id: number) {
+  table.value?.querySelector<HTMLButtonElement>(`[data-row="${id}"]`)?.focus()
+}
+defineExpose({ focusRow })
+
+const detailOf = (item: Inquiry) => [
+  ['お名前', item.customerName],
+  ['用件', item.requestDetail],
+  ['予算（税込）', item.budget],
+  ['受取日時', formatPickup(item.pickupDate, item.pickupTime)],
+  ['受けた日時', formatReceived(item.receivedAt)],
+] as const
+
+const needed = (item: Inquiry) => missingFields({ ...item, name: item.customerName })
 
 // 状態は、色と文字の両方で示す（色だけにしない）
 const STATUS: Record<InquiryStatus, { label: string; css: string }> = {
@@ -52,7 +78,10 @@ function statusOf(status: InquiryStatus) {
         まだ問い合わせはありません。「＋ 登録」から残せます。
       </p>
       <!-- 読めなかった時も、今登録した行は見せる（保存できたことが分かるように） -->
-      <table v-if="!loading && items.length > 0">
+      <table
+        v-if="!loading && items.length > 0"
+        ref="table"
+      >
         <thead>
           <tr>
             <th scope="col">
@@ -65,36 +94,90 @@ function statusOf(status: InquiryStatus) {
               電話番号
             </th>
             <th scope="col">
-              受けた日時
+              用件
+            </th>
+            <th scope="col">
+              受取日時
             </th>
           </tr>
         </thead>
         <tbody>
-          <tr
+          <template
             v-for="item in items"
             :key="item.id"
-            data-testid="row"
           >
-            <td>
-              <span :class="['badge', statusOf(item.status).css]">{{ statusOf(item.status).label }}</span>
-            </td>
-            <!-- 名前が空の行は、薄い字で「（名前なし）」と出す（空欄だと、読み込み中か消えたのか迷うため） -->
-            <td>
-              <span
-                v-if="item.customerName"
-                data-testid="name"
-              >{{ item.customerName }}</span>
-              <span
-                v-else
-                class="note"
-                data-testid="no-name"
-              >（名前なし）</span>
-            </td>
-            <td data-testid="phone">
-              {{ item.phone }}
-            </td>
-            <td>{{ formatReceived(item.receivedAt) }}</td>
-          </tr>
+            <!-- 行のどこを押しても開く。キーボードでは、名前のボタンで開く（その押下も、行に届く） -->
+            <tr
+              class="row"
+              data-testid="row"
+              @click="toggle(item.id)"
+            >
+              <td>
+                <span :class="['badge', statusOf(item.status).css]">{{ statusOf(item.status).label }}</span>
+              </td>
+              <!-- 名前が空の行は、薄い字で「（名前なし）」と出す（空欄だと、読み込み中か消えたのか迷うため） -->
+              <td>
+                <button
+                  type="button"
+                  class="opener"
+                  :data-row="item.id"
+                  :aria-expanded="openId === item.id"
+                >
+                  <span
+                    v-if="item.customerName"
+                    data-testid="name"
+                  >{{ item.customerName }}</span>
+                  <span
+                    v-else
+                    class="note"
+                    data-testid="no-name"
+                  >（名前なし）</span>
+                  <span aria-hidden="true">{{ openId === item.id ? ' ▲' : ' ▼' }}</span>
+                </button>
+              </td>
+              <td data-testid="phone">
+                {{ item.phone }}
+              </td>
+              <td>{{ item.requestDetail || '未記入' }}</td>
+              <td>{{ formatPickup(item.pickupDate, item.pickupTime) }}</td>
+            </tr>
+            <tr
+              v-if="openId === item.id"
+              class="detail"
+              data-testid="detail"
+            >
+              <td colspan="5">
+                <dl>
+                  <template
+                    v-for="[label, value] in detailOf(item)"
+                    :key="label"
+                  >
+                    <dt>{{ label }}</dt>
+                    <dd>{{ value || '未記入' }}</dd>
+                  </template>
+                </dl>
+                <p
+                  v-if="item.status === 'ON_HOLD' && needed(item).length"
+                  class="need"
+                  data-testid="need-row"
+                >
+                  受付中にするには: {{ needed(item).join('・') }}
+                </p>
+                <button
+                  type="button"
+                  data-testid="edit"
+                  :disabled="!canEdit"
+                  @click="emit('edit', item)"
+                >
+                  編集・書き足し
+                </button>
+                <span
+                  v-if="!canEdit"
+                  class="note"
+                > 登録の欄を閉じると、編集できます</span>
+              </td>
+            </tr>
+          </template>
         </tbody>
       </table>
     </div>
@@ -109,6 +192,23 @@ table { width: 100%; border-collapse: collapse; }
 th { text-align: left; padding: 8px 10px; font-size: 0.85em; font-weight: normal; color: var(--sub); border-bottom: 1px solid var(--line); }
 td { padding: 10px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 tr:last-child td { border-bottom: 0; }
+.row { cursor: pointer; }
+.opener { border: 0; border-radius: 6px; padding: 0 4px; background: transparent; text-align: left; }
+.detail td { background: var(--soft); }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0 0 10px; }
+dt { color: var(--sub); font-size: 0.85em; }
+dd { margin: 0; overflow-wrap: anywhere; }
+.need { margin: 0 0 10px; font-weight: bold; }
+th:nth-child(2) { width: 24%; }
+th:nth-child(4) { width: 28%; }
+td:first-child, td[data-testid="phone"] { white-space: nowrap; }
+/* 狭い幅（スマホ）では、1 件を 2 列に積む。列の見出しは出さない */
+@media (max-width: 700px) {
+  thead { display: none; }
+  table, tbody, .row, .detail, .detail td { display: block; }
+  .row { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; padding: 10px; border-bottom: 1px solid var(--line); }
+  .row td { padding: 0; border: 0; }
+}
 .badge { display: inline-block; padding: 2px 10px; border-radius: 6px; font-weight: bold; text-align: center; }
 .s-hold { background: var(--hold); }
 .s-consult { background: var(--consult); }

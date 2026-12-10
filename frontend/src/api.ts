@@ -10,6 +10,24 @@ export interface Inquiry {
   status: InquiryStatus
   /** 日本時間の日時。例: 2026-12-09T21:30:00（時差の印は付かない） */
   receivedAt: string
+  requestDetail: string | null
+  budget: string | null
+  /** 例: 2026-12-24 */
+  pickupDate: string | null
+  /** 「午前中」などの時間帯か、「17:00」 */
+  pickupTime: string | null
+  /** 何回目の内容か。書き足す時に送り返す（古い画面からの保存を、裏側が断る） */
+  version: number
+}
+
+/** 書き足しで送る内容。記録を丸ごと送る（空の欄は、空になる）。 */
+export interface InquiryInput {
+  name: string
+  phone: string
+  requestDetail: string
+  budget: string
+  pickupDate: string
+  pickupTime: string
 }
 
 /** 画面にそのまま出してよい、短い日本語の文を持つ失敗。 */
@@ -20,6 +38,10 @@ export class ApiError extends Error {}
  * 押し直すと二重になるので、画面は「一覧を確かめてください」と案内する。
  */
 export class UncertainError extends ApiError {}
+
+/** 書き足しを断られた: 画面の内容が古い（409）か、記録が無い（404）。 */
+export class StaleError extends ApiError {}
+export class GoneError extends ApiError {}
 
 const TIMEOUT_MS = 5000
 export const MESSAGE_UNCERTAIN = '保存できたか分かりません。下の一覧を確かめてください。念のため紙にもメモしてください。'
@@ -48,11 +70,15 @@ async function call(path: string, init: RequestInit): Promise<Response> {
     response = await fetch(path, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) })
   } catch {
     // 書き込みは、送った後で切れた可能性がある（保存されたか分からない）。読む操作は、そうではない
-    throw init.method === 'POST' ? new UncertainError(MESSAGE_UNCERTAIN) : new ApiError(MESSAGE_UNREACHABLE)
+    throw init.method === 'GET' ? new ApiError(MESSAGE_UNREACHABLE) : new UncertainError(MESSAGE_UNCERTAIN)
   }
   if (response.ok) return response
-  const detail = response.status === 400 || response.status === 503 ? await messageFrom(response) : null
-  throw new ApiError(detail ?? MESSAGE_FAILED)
+  // 409（古い内容）と 404（削除された）は、書き足しの返事だけで読む
+  const update = init.method === 'PUT' && (response.status === 409 || response.status === 404)
+  const detail = update || response.status === 400 || response.status === 503 ? await messageFrom(response) : null
+  const message = detail ?? MESSAGE_FAILED
+  if (update) throw response.status === 409 ? new StaleError(message) : new GoneError(message)
+  throw new ApiError(message)
 }
 
 /** 一覧を読む（新しい順。裏側が 1,000 件までに絞る）。 */
@@ -61,6 +87,19 @@ export async function fetchInquiries(): Promise<Inquiry[]> {
   const body: unknown = await response.json().catch(() => null)
   if (!Array.isArray(body)) throw new ApiError(MESSAGE_FAILED)
   return body as Inquiry[]
+}
+
+/** 書き足しを保存する。決まりの確かめと、状態の判定は、裏側がする。 */
+export async function updateInquiry(id: number, version: number, input: InquiryInput): Promise<Inquiry> {
+  const response = await call(`/api/inquiries/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ version, ...input }),
+  })
+  const body: unknown = await response.json().catch(() => null)
+  // 返事が読めない時は、保存されたかもしれない
+  if (typeof body !== 'object' || body === null) throw new UncertainError(MESSAGE_UNCERTAIN)
+  return body as Inquiry
 }
 
 /** 登録する。名前は空でもよい。電話番号の形は、裏側が確かめる（決まりを 2 か所に持たない）。 */
