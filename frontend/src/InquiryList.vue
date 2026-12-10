@@ -362,15 +362,26 @@ function statusOf(status: InquiryStatus) {
                   >
                     編集
                   </button>
-                  <button
+                  <span
                     v-else
-                    type="button"
-                    class="primary"
-                    data-testid="back-to-form"
-                    @click="emit('backToForm')"
+                    class="back-box"
                   >
-                    登録の欄に戻る
-                  </button>
+                    <button
+                      type="button"
+                      class="soft-pink"
+                      data-testid="back-to-form"
+                      :aria-describedby="`back-hint-${item.id}`"
+                      @click="emit('backToForm')"
+                    >
+                      登録の欄に戻る
+                    </button>
+                    <!-- カーソルを合わせた時（キーボードで選んだ時も）だけ、すぐ上に出す -->
+                    <span
+                      :id="`back-hint-${item.id}`"
+                      class="hint"
+                      role="tooltip"
+                    >先に、電話の登録を済ませてください</span>
+                  </span>
                   <button
                     v-if="item.status === 'DONE' || item.status === 'UNPAID'"
                     type="button"
@@ -516,6 +527,10 @@ dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .s-done { background: var(--done); }
 .s-unpaid { background: var(--unpaid); color: var(--unpaid-text); }
 .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.back-box { position: relative; }
+/* 上のメモなどに重ねないように、ボタンの右の空いた所に出す */
+.hint { position: absolute; z-index: 6; left: calc(100% + 10px); top: 50%; transform: translateY(-50%); padding: 8px 12px; background: var(--panel); border: 2px solid #e5a3bd; border-radius: 12px; box-shadow: 0 6px 18px rgb(0 0 0 / 18%); font-size: 0.85em; white-space: nowrap; visibility: hidden; }
+.back-box:hover .hint, .back-box:focus-within .hint { visibility: visible; }
 .spacer { margin-left: auto; }
 .cancelled { display: inline-block; margin-left: 6px; padding: 1px 6px; border: 1px solid var(--sub); border-radius: 6px; font-size: 0.8em; }
 .confirm { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; padding: 10px 14px; border: 2px solid var(--unpaid-text); border-radius: 12px; background: var(--panel); }

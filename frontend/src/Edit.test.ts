@@ -462,6 +462,7 @@ describe('画面: 書き足し', () => {
     expect(document.activeElement).toBe(v.input('name'))
     // 登録の欄を開いている間は、編集の代わりに、そこへ戻るボタン。打ちかけの欄に戻る
     expect(v.has('[data-testid="edit"]')).toBe(false)
+    expect(v.element.querySelector('[role="tooltip"]')?.textContent).toContain('電話の登録を済ませてください')
     v.input('budget').focus()
     v.get('[data-testid="back-to-form"]').focus()
     v.click('back-to-form')
