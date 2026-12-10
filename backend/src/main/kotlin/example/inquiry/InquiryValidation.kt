@@ -1,6 +1,7 @@
 package example.inquiry
 
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.format.DateTimeParseException
 
 /** 書き足しの入力チェックの結果。 */
@@ -49,11 +50,14 @@ object InquiryValidation {
 
         phoneError(phone)?.let { return invalid(it) }
         textError("お名前", name, NAME_MAX)?.let { return invalid(it) }
-        val memo = memoOf(request.callMemo)
-        memoError(memo)?.let { return invalid(it) }
+        val callMemo = memoOf(request.callMemo)
+        val memo = memoOf(request.memo)
+        (memoError("電話のメモ", callMemo) ?: memoError("メモ", memo))?.let { return invalid(it) }
 
-        val followUp = FollowUp(request.consulting == true, request.callRequested == true, memo.ifEmpty { null })
-        return ValidationResult.Valid(NewInquiry(name.ifEmpty { null }, phone, followUp = followUp))
+        val followUp = FollowUp(request.consulting == true, request.callRequested == true, callMemo.ifEmpty { null })
+        return ValidationResult.Valid(
+            NewInquiry(name.ifEmpty { null }, phone, followUp = followUp, memo = memo.ifEmpty { null }),
+        )
     }
 
     /** 書き足しの入力を確かめる。名前と電話番号の決まりは、登録と同じ。 */
@@ -64,10 +68,12 @@ object InquiryValidation {
         val budget = request.budget?.trim().orEmpty()
         val date = request.pickupDate?.trim().orEmpty()
         val time = request.pickupTime?.trim().orEmpty()
-        val memo = memoOf(request.callMemo)
+        val callMemo = memoOf(request.callMemo)
+        val memo = memoOf(request.memo)
 
         val error = phoneError(phone)
-            ?: memoError(memo)
+            ?: memoError("電話のメモ", callMemo)
+            ?: memoError("メモ", memo)
             ?: textError("お名前", name, NAME_MAX)
             ?: textError("用件", detail, DETAIL_MAX)
             ?: textError("予算", budget, BUDGET_MAX)
@@ -79,6 +85,11 @@ object InquiryValidation {
             null
         } else {
             parseDate(date) ?: return ChangeValidationResult.Invalid("受取日が正しくありません")
+        }
+
+        // 受けた日時は、直す時だけ届く（未来かどうかは、時計を持つ InquiryService で確かめる）
+        val receivedAt = request.receivedAt?.let {
+            parseDateTime(it) ?: return ChangeValidationResult.Invalid("受けた日時が正しくありません")
         }
 
         val order = when (val checked = validateOrder(request)) {
@@ -95,7 +106,9 @@ object InquiryValidation {
                 pickupDate = pickupDate,
                 pickupTime = time.ifEmpty { null },
                 order = order,
-                followUp = FollowUp(request.consulting == true, request.callRequested == true, memo.ifEmpty { null }),
+                followUp = FollowUp(request.consulting == true, request.callRequested == true, callMemo.ifEmpty { null }),
+                memo = memo.ifEmpty { null },
+                receivedAt = receivedAt,
             ),
         )
     }
@@ -173,8 +186,19 @@ object InquiryValidation {
     // メモは改行できる。改行の書き方は 1 つにそろえる
     private fun memoOf(value: String?) = value.orEmpty().replace("\r\n", "\n").trim()
 
-    private fun memoError(memo: String) = textError("電話のメモ", memo.replace("\n", ""), MEMO_MAX)
-        ?: if (memo.codePointCount(0, memo.length) > MEMO_MAX) "電話のメモは $MEMO_MAX 文字までです" else null
+    private fun memoError(label: String, memo: String) = textError(label, memo.replace("\n", ""), MEMO_MAX)
+        ?: if (memo.codePointCount(0, memo.length) > MEMO_MAX) "${label}は $MEMO_MAX 文字までです" else null
+
+    private val dateTimePattern = Regex("^[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}$")
+
+    private fun parseDateTime(value: String): LocalDateTime? {
+        if (!dateTimePattern.matches(value)) return null
+        return try {
+            LocalDateTime.parse(value)
+        } catch (e: DateTimeParseException) {
+            null
+        }
+    }
 
     private fun parseDate(value: String): LocalDate? {
         if (!datePattern.matches(value)) return null

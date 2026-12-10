@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { ApiError, MESSAGE_FAILED, registerInquiry, UncertainError, type Inquiry, type Staff } from './api'
 import FollowUpFields from './FollowUpFields.vue'
+import MemoField from './MemoField.vue'
 import { toHalfWidth } from './text'
 
 // 左上で選んでいる使う人。保存の前に、切り替え忘れに気づけるように、欄に出す
@@ -19,6 +20,7 @@ const phone = ref('')
 const consulting = ref(false)
 const callRequested = ref(false)
 const callMemo = ref('')
+const memo = ref('')
 const saving = ref(false) // 保存の返事を待っている間（もう一度押せなくする）
 const message = ref('')
 const askDiscard = ref(false)
@@ -31,7 +33,7 @@ let lastInput: HTMLElement | null = null // 直前にいた欄（確認を閉じ
 
 // 書きかけ（打ったが、まだ保存していない）
 const dirty = computed(() =>
-  name.value !== '' || phone.value !== '' || consulting.value || callRequested.value || callMemo.value !== '')
+  name.value !== '' || phone.value !== '' || consulting.value || callRequested.value || callMemo.value !== '' || memo.value !== '')
 
 onMounted(() => nameInput.value?.focus())
 
@@ -76,6 +78,7 @@ async function submit() {
       consulting: consulting.value,
       callRequested: callRequested.value,
       callMemo: callMemo.value,
+      memo: memo.value,
     })
     emit('saved', await pending)
   } catch (e) {
@@ -163,6 +166,7 @@ function cancel() {
         v-model:call-requested="callRequested"
         v-model:call-memo="callMemo"
       />
+      <MemoField v-model="memo" />
     </div>
 
     <p

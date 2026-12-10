@@ -36,8 +36,8 @@ class JdbcInquiryStore(private val jdbc: JdbcClient) : InquiryStore {
         val status = new.followUp.status() ?: InquiryStatus.ON_HOLD
         jdbc.sql(
             "INSERT INTO inquiries (customer_name, phone, status, received_at, received_by, " +
-                "consulting, call_requested, call_memo) " +
-                "VALUES (:name, :phone, :status, :receivedAt, :receivedBy, :consulting, :call, :callMemo)",
+                "consulting, call_requested, call_memo, memo) " +
+                "VALUES (:name, :phone, :status, :receivedAt, :receivedBy, :consulting, :call, :callMemo, :memo)",
         )
             .param("receivedBy", new.receivedBy)
             .param("name", new.customerName)
@@ -47,11 +47,12 @@ class JdbcInquiryStore(private val jdbc: JdbcClient) : InquiryStore {
             .param("consulting", new.followUp.consulting)
             .param("call", new.followUp.callRequested)
             .param("callMemo", new.followUp.callMemo)
+            .param("memo", new.memo)
             .update(keys)
         val id = requireNotNull(keys.key) { "保存した番号を受け取れませんでした" }.toLong()
         return Inquiry(
             id, new.customerName, new.phone, status, receivedAt,
-            receivedBy = new.receivedBy, followUp = new.followUp,
+            receivedBy = new.receivedBy, followUp = new.followUp, memo = new.memo,
         )
     }
 
@@ -75,6 +76,7 @@ class JdbcInquiryStore(private val jdbc: JdbcClient) : InquiryStore {
                 "receive_way = :way, postal_code = :postal, prefecture = :prefecture, city = :city, " +
                 "building = :building, payment_method = :method, paid = :paid, card_message = :card, " +
                 "no_card = :noCard, consulting = :consulting, call_requested = :call, call_memo = :callMemo, " +
+                "memo = :memo, received_at = COALESCE(:receivedAt, received_at), " +
                 "status = :status, version = version + 1 " +
                 "WHERE id = :id AND version = :version",
         )
@@ -96,6 +98,8 @@ class JdbcInquiryStore(private val jdbc: JdbcClient) : InquiryStore {
             .param("consulting", change.followUp.consulting)
             .param("call", change.followUp.callRequested)
             .param("callMemo", change.followUp.callMemo)
+            .param("memo", change.memo)
+            .param("receivedAt", change.receivedAt)
             .param("status", status.name)
             .param("id", id)
             .param("version", expectedVersion)
@@ -120,6 +124,7 @@ class JdbcInquiryStore(private val jdbc: JdbcClient) : InquiryStore {
         pickupTime = rs.getString("pickup_time"),
         version = rs.getInt("version"),
         receivedBy = rs.getString("received_by"),
+        memo = rs.getString("memo"),
         followUp = FollowUp(
             consulting = rs.getBoolean("consulting"),
             callRequested = rs.getBoolean("call_requested"),
@@ -141,6 +146,6 @@ class JdbcInquiryStore(private val jdbc: JdbcClient) : InquiryStore {
         const val SELECT = "SELECT id, customer_name, phone, status, received_at, " +
             "request_detail, budget, pickup_date, pickup_time, version, receive_way, postal_code, prefecture, " +
             "city, building, payment_method, paid, card_message, no_card, received_by, " +
-            "consulting, call_requested, call_memo FROM inquiries"
+            "consulting, call_requested, call_memo, memo FROM inquiries"
     }
 }

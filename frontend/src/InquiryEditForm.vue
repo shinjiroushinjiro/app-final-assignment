@@ -7,8 +7,9 @@ import {
 } from './api'
 import CardField from './CardField.vue'
 import FollowUpFields from './FollowUpFields.vue'
+import MemoField from './MemoField.vue'
 import TimePicker from './TimePicker.vue'
-import { METHOD_LABELS, missingFields, todayInJapan, toHalfWidth, WAY_LABELS } from './text'
+import { formatReceived, METHOD_LABELS, missingFields, todayInJapan, toHalfWidth, WAY_LABELS } from './text'
 
 const props = defineProps<{ item: Inquiry }>()
 const emit = defineEmits<{
@@ -22,16 +23,17 @@ const LABELS: Record<keyof InquiryInput, string> = {
   name: 'お名前', phone: '電話番号', requestDetail: '用件', budget: '予算', pickupDate: '受取日', pickupTime: '受取の時刻',
   receiveWay: '受け取り方', postalCode: '郵便番号', prefecture: '都道府県', city: '市区町村と番地', building: '建物名',
   paymentMethod: '支払い方法', paid: '支払い', cardMessage: 'メッセージカード',
-  consulting: '相談', callRequested: 'こちらから電話', callMemo: '電話のメモ',
+  consulting: '相談', callRequested: 'こちらから電話', callMemo: '電話のメモ', memo: 'メモ', receivedAt: '受けた日時',
 }
 const KEYS = Object.keys(LABELS) as (keyof InquiryInput)[]
 
 /** 保存されていた値を、画面の言葉にする。 */
-function shown(key: keyof InquiryInput, value: string | boolean): string {
+function shown(key: keyof InquiryInput, value: string | boolean = ''): string {
   if (key === 'paid') return value ? '済み' : 'まだ'
   if (key === 'cardMessage') return String(value) || 'カードなし'
   if (key === 'consulting') return value ? 'する' : 'しない'
   if (key === 'callRequested') return value ? '電話する' : '電話しない'
+  if (key === 'receivedAt') return formatReceived(String(value))
   if (key === 'receiveWay') return WAY_LABELS[String(value)] ?? '空'
   if (key === 'paymentMethod') return METHOD_LABELS[String(value)] ?? '空'
   return String(value) || '空'
@@ -56,6 +58,8 @@ function valuesOf(item: Inquiry): InquiryInput {
     consulting: item.consulting ?? false,
     callRequested: item.callRequested ?? false,
     callMemo: item.callMemo ?? '',
+    memo: item.memo ?? '',
+    receivedAt: item.receivedAt.slice(0, 16),
   }
 }
 
@@ -69,6 +73,13 @@ let version = props.item.version
 const values = reactive<InquiryInput>({ ...initial })
 
 const saving = ref(false)
+const fixingReceived = ref(false) // 受けた日時の「直す」を押した
+const receivedInput = ref<HTMLInputElement | null>(null)
+
+function fixReceived() {
+  fixingReceived.value = true
+  void nextTick(() => receivedInput.value?.focus())
+}
 const reloading = ref(false)
 const message = ref('')
 const changed = ref<string[]>([]) // 読み直して分かった、自分の入力と食い違う欄
@@ -158,7 +169,9 @@ async function submit() {
   message.value = ''
   changed.value = []
   try {
-    pending = updateInquiry(props.item.id, version, { ...values })
+    // 受けた日時は、直した時だけ送る（送らなければ、秒まで元のまま）
+    const receivedAt = values.receivedAt === initial.receivedAt ? undefined : values.receivedAt
+    pending = updateInquiry(props.item.id, version, { ...values, receivedAt })
     emit('saved', await pending)
   } catch (e) {
     // 入力は残したまま、理由を出す
@@ -419,6 +432,32 @@ defineExpose({ requestClose })
         v-model:call-requested="values.callRequested"
         v-model:call-memo="values.callMemo"
       />
+      <MemoField v-model="values.memo" />
+      <!-- 間違って書き換えないように、ふだんは文字で見せて、「直す」を押した時だけ欄にする -->
+      <div class="wide">
+        <label v-if="fixingReceived">
+          <span>受けた日時</span>
+          <input
+            ref="receivedInput"
+            v-model="values.receivedAt"
+            name="receivedAt"
+            type="datetime-local"
+          >
+        </label>
+        <p
+          v-else
+          class="received"
+        >
+          受けた日時: {{ formatReceived(values.receivedAt ?? '') }}
+          <button
+            type="button"
+            data-testid="fix-received"
+            @click="fixReceived"
+          >
+            直す
+          </button>
+        </p>
+      </div>
     </fieldset>
 
     <p
@@ -498,6 +537,7 @@ defineExpose({ requestClose })
 <style scoped>
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px; margin: 10px 0; }
 .need { margin: 0 0 10px; font-weight: bold; }
+.received { display: flex; align-items: center; gap: 10px; margin: 0; }
 .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 14px; border: 0; margin: 0; padding: 0; min-width: 0; }
 label > span:first-child { display: block; margin-bottom: 4px; font-size: 0.85em; color: var(--sub); }
 .warn { display: block; margin-top: 4px; font-size: 0.85em; font-weight: bold; color: var(--unpaid-text); }
