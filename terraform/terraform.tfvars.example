@@ -1,0 +1,4 @@
+# 見本（ダミー）。このファイルを terraform.tfvars という名前で写して、自分の値を書く。
+# terraform.tfvars は Git に入れない（.gitignore 済み）。
+my_ip          = "203.0.113.10"
+ssh_public_key = "ssh-ed25519 AAAAdummy comment"

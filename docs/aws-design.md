@@ -57,7 +57,9 @@ Amazon Linux 2023 の入れ物と、使い捨ての MySQL 9.7.4（暗号化を�
 
 ## 作る前に確かめること（未確認）
 - シドニーで、MySQL 9.7 と `db.t4g.micro` が選べるか（[AWS の発表](https://aws.amazon.com/about-aws/whats-new/2026/11/amazon-rds-mysql-974-available/)では 9.7 は提供開始）。
-- Terraform の AWS 用の部品の版（入れる前に説明して承認を得る）。
+
+設計図は `terraform/` に書いた（AWS 用の部品 `hashicorp/aws` 6.75.0。2026-12-11 に承認を得て入れた）。`terraform test` で入口・大きさ・暗号化を確かめた。`plan` はしていない。
+`terraform.tfvars` に書くのは、自分の IP と SSH の公開鍵の 1 行（秘密鍵は書かない）。
 
 ## 決めたこと
 - **DB の管理者のパスワードの渡し方**（2026-12-11 にユーザーが決めた）: AWS の画面でコピーして、サーバーの入力欄に貼る。サーバーに追加の権限を付けない。もう 1 つの案（サーバーが自動で読む）は、乗っ取られると読まれるので選ばなかった。
