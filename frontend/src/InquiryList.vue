@@ -216,7 +216,7 @@ function statusOf(status: InquiryStatus) {
             </tr>
             <!-- 行のどこを押しても開く。キーボードでは、名前のボタンで開く（その押下も、行に届く） -->
             <tr
-              :class="['row', `r-${statusOf(item.status).css}`]"
+              :class="['row', `r-${statusOf(item.status).css}`, { open: openId === item.id }]"
               data-testid="row"
               @click="toggle(item.id)"
             >
@@ -473,12 +473,12 @@ function statusOf(status: InquiryStatus) {
 table { width: 100%; border-collapse: collapse; }
 th { text-align: left; padding: 8px 6px; font-size: 0.85em; font-weight: normal; color: var(--sub); border-bottom: 1px solid var(--line); white-space: nowrap; }
 td { padding: 10px 6px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
-/* カーソルやキーボードのある行は、その状態の薄い色にして、横に目で追えるようにする */
-.row.r-s-hold:hover, .row.r-s-hold:focus-within { background: color-mix(in srgb, var(--hold) 55%, var(--panel)); }
-.row.r-s-consult:hover, .row.r-s-consult:focus-within { background: color-mix(in srgb, var(--consult) 55%, var(--panel)); }
-.row.r-s-accept:hover, .row.r-s-accept:focus-within { background: color-mix(in srgb, var(--accept) 55%, var(--panel)); }
-.row.r-s-unpaid:hover, .row.r-s-unpaid:focus-within { background: color-mix(in srgb, var(--unpaid) 55%, var(--panel)); }
-.row.r-s-done:hover, .row.r-s-done:focus-within { background: color-mix(in srgb, var(--done) 55%, var(--panel)); }
+/* カーソルやキーボードのある行と、詳細を開いている行は、その状態の薄い色にして、横に目で追えるようにする */
+.row.r-s-hold:is(:hover, :focus-within, .open) { background: color-mix(in srgb, var(--hold) 55%, var(--panel)); }
+.row.r-s-consult:is(:hover, :focus-within, .open) { background: color-mix(in srgb, var(--consult) 55%, var(--panel)); }
+.row.r-s-accept:is(:hover, :focus-within, .open) { background: color-mix(in srgb, var(--accept) 55%, var(--panel)); }
+.row.r-s-unpaid:is(:hover, :focus-within, .open) { background: color-mix(in srgb, var(--unpaid) 55%, var(--panel)); }
+.row.r-s-done:is(:hover, :focus-within, .open) { background: color-mix(in srgb, var(--done) 55%, var(--panel)); }
 /* 「あり」の忘れ防止の線。強くしすぎない */
 .mark { text-decoration: underline 2px color-mix(in srgb, var(--unpaid-text) 70%, transparent); text-underline-offset: 5px; }
 tr:last-child td { border-bottom: 0; }
@@ -510,7 +510,7 @@ dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 @media (min-width: 1201px) {
   .row td { position: relative; padding-top: 24px; padding-bottom: 12px; }
   .row td::before { content: attr(data-head); position: absolute; top: 4px; left: 6px; font-size: 0.75em; color: var(--sub); white-space: nowrap; visibility: hidden; }
-  .row:hover td::before, .row:focus-within td::before { visibility: visible; }
+  .row:is(:hover, :focus-within, .open) td::before { visibility: visible; }
 }
 /* 横に並びきらない幅では、1 件を折り返して積む。列の見出しは出さない */
 @media (max-width: 1200px) {
