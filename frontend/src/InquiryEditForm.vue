@@ -350,6 +350,17 @@ defineExpose({ requestClose })
     >
       {{ message }}
     </p>
+    <!-- 下のボタンは欄が長くて画面の外になるので、知らせのすぐ下にも置く -->
+    <button
+      v-if="needReload"
+      type="button"
+      class="reload-top"
+      data-testid="reload-top"
+      :disabled="reloading"
+      @click="reload"
+    >
+      {{ reloading ? '読み込み中…' : '最新の内容を読み込む' }}
+    </button>
 
     <InquiryFields
       ref="fields"
@@ -492,6 +503,7 @@ defineExpose({ requestClose })
 .bottom { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; }
 .bottom > * { grid-row: 1; }
 .bottom .actions { grid-column: 2; }
+.reload-top { display: block; margin: 0 0 12px; }
 .wide { grid-column: 1 / -1; }
 .wide label > span { display: block; margin-bottom: 4px; font-size: 0.85em; color: var(--sub); }
 .received { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 0.85em; color: var(--sub); }

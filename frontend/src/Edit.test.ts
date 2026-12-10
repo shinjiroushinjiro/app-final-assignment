@@ -395,7 +395,8 @@ describe('画面: 書き足し', () => {
     v.click('submit')
     await v.shown('reload')
     expect(v.text('form-error')).toContain('保存できたか分かりません')
-    v.click('reload')
+    // 欄の下まで見なくても押せるように、上の知らせの下のボタンでも読み込める
+    v.click('reload-top')
     await vi.waitFor(() => expect(v.text('form-error')).toContain('保存されていました'))
     v.click('cancel') // 書きかけは無いので、確認は出ない
     await v.closed()
