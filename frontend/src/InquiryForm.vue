@@ -303,7 +303,7 @@ function cancel() {
 </template>
 
 <style scoped>
-.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px; max-width: 1076px; margin: 10px auto; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px; max-width: 1076px; margin: 0 auto 10px; }
 .title { margin: -18px -18px 12px; padding: 10px 18px; border-radius: 17px 17px 0 0; background: var(--head); }
 .title h2 { margin: 0; font-size: 1.15em; }
 /* 登録の 2 つのボタンは真ん中。「受けた人」は左、「やめる」は右 */

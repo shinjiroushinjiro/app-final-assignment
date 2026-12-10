@@ -56,12 +56,12 @@ export function missingFields(values: {
   const required: [boolean, string][] = [
     [filled(values.name), 'お名前'],
     [filled(values.requestDetail), '用件'],
-    [filled(values.budget), '予算'],
     [filled(values.pickupDate), '受取日'],
     [filled(values.pickupTime), '受取の時刻'],
     [filled(values.receiveWay), '受け取り方'],
     [values.receiveWay !== 'DELIVERY' || filled(values.prefecture), '都道府県'],
     [values.receiveWay !== 'DELIVERY' || filled(values.city), '市区町村と番地'],
+    [filled(values.budget), '予算'],
     [filled(values.paymentMethod), '支払い方法'],
   ]
   return required.filter(([ok]) => !ok).map(([, label]) => label)
