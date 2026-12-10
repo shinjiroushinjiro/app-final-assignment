@@ -434,7 +434,7 @@ describe('画面: 書き足し', () => {
     v.click('open-form')
     await v.shown('drop')
     v.click('drop')
-    await vi.waitFor(() => expect(v.has('form[aria-label="編集・書き足し"]')).toBe(false))
+    await vi.waitFor(() => expect(v.has('form[aria-label="編集"]')).toBe(false))
     expect(v.has('input[name="phone"]')).toBe(true)
     expect(v.text('notice')).toContain('保存できたか分かりません')
   })
@@ -456,11 +456,16 @@ describe('画面: 書き足し', () => {
     v.click('open-form')
     await v.shown('drop')
     v.click('drop')
-    await vi.waitFor(() => expect(v.has('form[aria-label="編集・書き足し"]')).toBe(false))
+    await vi.waitFor(() => expect(v.has('form[aria-label="編集"]')).toBe(false))
     await vi.waitFor(() => expect(document.activeElement).toBe(v.input('name')))
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(document.activeElement).toBe(v.input('name'))
-    expect(v.get('[data-testid="edit"]').disabled).toBe(true)
+    // 登録の欄を開いている間は、編集の代わりに、そこへ戻るボタン。打ちかけの欄に戻る
+    expect(v.has('[data-testid="edit"]')).toBe(false)
+    v.input('budget').focus()
+    v.get('[data-testid="back-to-form"]').focus()
+    v.click('back-to-form')
+    expect(document.activeElement).toBe(v.input('budget'))
   })
 
   it('受取日が打ちかけの時は、送らずに知らせる（前の日付を黙って消さない）', async () => {

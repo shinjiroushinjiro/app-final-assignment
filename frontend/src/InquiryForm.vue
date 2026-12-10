@@ -119,6 +119,13 @@ function keepEditing() {
   void nextTick(() => (lastInput ?? field('name'))?.focus())
 }
 
+/** 下の一覧から戻る時に呼ぶ。欄の一番上が見える所まで動かして、打ちかけの欄にカーソルを戻す。 */
+function resume() {
+  form.value?.scrollIntoView?.({ block: 'start' })
+  ;(lastInput ?? field('name'))?.focus({ preventScroll: true })
+}
+defineExpose({ resume })
+
 function rememberInput(event: FocusEvent) {
   nearContact.value = isContact(event.target)
   if (!(event.target instanceof HTMLButtonElement)) lastInput = event.target as HTMLElement

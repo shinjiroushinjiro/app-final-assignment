@@ -34,6 +34,8 @@ function closeForm() {
   void nextTick(() => openButton.value?.focus())
 }
 
+const entryForm = ref<InstanceType<typeof InquiryForm> | null>(null)
+
 const editing = ref<Inquiry | null>(null)
 const editForm = ref<InstanceType<typeof InquiryEditForm> | null>(null)
 const list = ref<InstanceType<typeof InquiryList> | null>(null)
@@ -383,6 +385,7 @@ async function onAbandon(pending: Promise<unknown>, close: () => void = closeFor
 
       <InquiryForm
         v-if="formOpen"
+        ref="entryForm"
         :receiver="receiver"
         :history="items"
         @saved="onSaved"
@@ -428,6 +431,7 @@ async function onAbandon(pending: Promise<unknown>, close: () => void = closeFor
         :editing-id="formOpen ? null : editing?.id"
         :busy-id="busyId"
         @edit="startEdit"
+        @back-to-form="entryForm?.resume()"
         @status="onStatus"
         @remove="onRemove"
       />

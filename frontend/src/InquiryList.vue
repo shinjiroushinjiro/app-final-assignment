@@ -14,6 +14,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{
   edit: [inquiry: Inquiry]
+  backToForm: [] // 開いている登録の欄へ戻る
   status: [inquiry: Inquiry, action: StatusAction]
   remove: [inquiry: Inquiry]
 }>()
@@ -75,8 +76,6 @@ const detailOf = (item: Inquiry): [string, string | null | undefined][] => [
   ...(item.cardMessage ? [['メッセージカード', item.cardMessage] as [string, string]] : []),
   ...(item.callMemo ? [['電話のメモ', item.callMemo] as [string, string]] : []),
   ...(item.memo ? [['メモ', item.memo] as [string, string]] : []),
-  ['受けた日時', formatReceived(item.receivedAt)],
-  ['受けた人', item.receivedBy],
 ]
 
 const needed = (item: Inquiry) => missingFields({ ...item, name: item.customerName })
@@ -312,15 +311,22 @@ function statusOf(status: InquiryStatus) {
               data-testid="detail"
             >
               <td colspan="12">
-                <dl>
-                  <template
-                    v-for="[label, value] in detailOf(item)"
-                    :key="label"
-                  >
-                    <dt>{{ label }}</dt>
-                    <dd>{{ value || '未記入' }}</dd>
-                  </template>
-                </dl>
+                <div class="contents">
+                  <dl>
+                    <template
+                      v-for="[label, value] in detailOf(item)"
+                      :key="label"
+                    >
+                      <dt>{{ label }}</dt>
+                      <dd>{{ value || '未記入' }}</dd>
+                    </template>
+                  </dl>
+                  <!-- 受けた日時と人は、あまり使わないので、右上に小さく（メモなどと並べない） -->
+                  <p class="received">
+                    受けた日時: {{ formatReceived(item.receivedAt) }}<br>
+                    受けた人: {{ item.receivedBy || '未記入' }}
+                  </p>
+                </div>
                 <p
                   v-if="item.status === 'ON_HOLD' && !item.callRequested && needed(item).length"
                   class="need"
@@ -346,13 +352,24 @@ function statusOf(status: InquiryStatus) {
                   >
                     {{ item.id === busyId ? '保存中…' : item.paid ? '完了' : '完了（未支払い）' }}
                   </button>
+                  <!-- 登録の欄を開いている間は、編集の代わりに、そこへ戻るボタンを出す -->
                   <button
+                    v-if="canEdit"
                     type="button"
                     data-testid="edit"
-                    :disabled="!canEdit || item.id === busyId"
+                    :disabled="item.id === busyId"
                     @click="emit('edit', item)"
                   >
                     編集
+                  </button>
+                  <button
+                    v-else
+                    type="button"
+                    class="primary"
+                    data-testid="back-to-form"
+                    @click="emit('backToForm')"
+                  >
+                    登録の欄に戻る
                   </button>
                   <button
                     v-if="item.status === 'DONE' || item.status === 'UNPAID'"
@@ -409,10 +426,6 @@ function statusOf(status: InquiryStatus) {
                     やめる
                   </button>
                 </div>
-                <span
-                  v-if="!canEdit"
-                  class="note pc-only"
-                >登録の欄を閉じると、編集できます</span>
               </td>
             </tr>
           </template>
@@ -469,6 +482,9 @@ tr:last-child td { border-bottom: 0; }
 /* 取りやめはピンク、削除はログアウトと同じ濃い灰色（押す前に気づける） */
 .soft-pink { background: #fbdce8; border-color: #e5a3bd; }
 .dark { background: #4a4a4a; border-color: #4a4a4a; color: #fff; font-weight: bold; }
+.contents { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 24px; }
+.contents dl { flex: 1; min-width: 0; }
+.received { margin: 0 0 0 auto; text-align: right; font-size: 0.85em; color: var(--sub); }
 dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; margin: 0 0 10px; }
 dt { color: var(--sub); font-size: 0.85em; }
 dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
