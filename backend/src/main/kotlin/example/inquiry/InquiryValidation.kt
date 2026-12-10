@@ -27,6 +27,11 @@ object InquiryValidation {
     const val DETAIL_MAX = 100
     const val BUDGET_MAX = 20
     const val TIME_MAX = 20
+    const val CARD_MAX = 100
+    const val PREFECTURE_MAX = 10
+    const val CITY_MAX = 100
+    const val BUILDING_MAX = 100
+    private val postalPattern = Regex("^[0-9]{3}-?[0-9]{4}$")
 
     // 半角の数字とハイフンだけ（全角は画面で半角に直す決まり。サーバーは通さない）
     private val phonePattern = Regex("^[0-9-]+$")
@@ -70,6 +75,11 @@ object InquiryValidation {
             parseDate(date) ?: return ChangeValidationResult.Invalid("受取日が正しくありません")
         }
 
+        val order = when (val checked = validateOrder(request)) {
+            is OrderResult.Invalid -> return ChangeValidationResult.Invalid(checked.message)
+            is OrderResult.Valid -> checked.value
+        }
+
         return ChangeValidationResult.Valid(
             InquiryChange(
                 customerName = name.ifEmpty { null },
@@ -78,6 +88,58 @@ object InquiryValidation {
                 budget = budget.ifEmpty { null },
                 pickupDate = pickupDate,
                 pickupTime = time.ifEmpty { null },
+                order = order,
+            ),
+        )
+    }
+
+    private sealed interface OrderResult {
+        data class Valid(val value: OrderDetails) : OrderResult
+        data class Invalid(val message: String) : OrderResult
+    }
+
+    private fun validateOrder(request: InquiryUpdateRequest): OrderResult {
+        val way = request.receiveWay?.trim().orEmpty()
+        val method = request.paymentMethod?.trim().orEmpty()
+        val receiveWay = ReceiveWay.entries.find { it.name == way }
+        val paymentMethod = PaymentMethod.entries.find { it.name == method }
+        if (way.isNotEmpty() && receiveWay == null) return OrderResult.Invalid("受け取り方が正しくありません")
+        if (method.isNotEmpty() && paymentMethod == null) return OrderResult.Invalid("支払い方法が正しくありません")
+
+        val card = request.cardMessage?.trim().orEmpty()
+        val noCard = request.noCard == true
+        textError("カードの文面", card, CARD_MAX)?.let { return OrderResult.Invalid(it) }
+        // 打った文面が黙って消えないように、両方は受け付けない
+        if (noCard && card.isNotEmpty()) return OrderResult.Invalid("カードの文面か「カードなし」の、どちらかにしてください")
+
+        val base = OrderDetails(
+            receiveWay = receiveWay,
+            paymentMethod = paymentMethod,
+            paid = request.paid == true,
+            cardMessage = card.ifEmpty { null },
+            noCard = noCard,
+        )
+        // 届け先は、配達の時だけ持つ（要らない住所を残さない）
+        if (receiveWay != ReceiveWay.DELIVERY) return OrderResult.Valid(base)
+
+        val postal = request.postalCode?.trim().orEmpty()
+        val prefecture = request.prefecture?.trim().orEmpty()
+        val city = request.city?.trim().orEmpty()
+        val building = request.building?.trim().orEmpty()
+        if (postal.isNotEmpty() && !postalPattern.matches(postal)) {
+            return OrderResult.Invalid("郵便番号は、7 けたの数字で入力してください")
+        }
+        val error = textError("都道府県", prefecture, PREFECTURE_MAX)
+            ?: textError("市区町村と番地", city, CITY_MAX)
+            ?: textError("建物名", building, BUILDING_MAX)
+        if (error != null) return OrderResult.Invalid(error)
+
+        return OrderResult.Valid(
+            base.copy(
+                postalCode = postal.ifEmpty { null },
+                prefecture = prefecture.ifEmpty { null },
+                city = city.ifEmpty { null },
+                building = building.ifEmpty { null },
             ),
         )
     }
