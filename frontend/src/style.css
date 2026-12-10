@@ -18,7 +18,8 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font-size: var(--size); font-family: "Yu Gothic UI", "Meiryo", sans-serif; }
-button, input { font: inherit; color: inherit; }
+button, input, select { font: inherit; color: inherit; }
+select { width: 100%; min-height: 42px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 12px; background: #fefffd; }
 button { min-height: 42px; padding: 6px 18px; border: 1px solid var(--button-line); border-radius: 999px; background: var(--panel); cursor: pointer; }
 button.primary { background: var(--main); border-color: var(--main); color: #fff; }
 button:disabled { opacity: 0.6; cursor: not-allowed; }
