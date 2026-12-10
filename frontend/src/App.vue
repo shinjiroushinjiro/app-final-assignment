@@ -2,11 +2,14 @@
 import { nextTick, onMounted, ref } from 'vue'
 import {
   ApiError, changeStatus, fetchInquiries, GoneError, MESSAGE_FAILED, MESSAGE_UNCERTAIN, StaleError, UncertainError,
-  type Inquiry, type StatusAction,
+  type Inquiry, type Staff, type StatusAction,
 } from './api'
 import InquiryEditForm from './InquiryEditForm.vue'
 import InquiryForm from './InquiryForm.vue'
 import InquiryList from './InquiryList.vue'
+
+// 左上で選んでいる使う人（入口が渡す）。null は、名前を読み込めていない
+defineProps<{ receiver?: Staff | null }>()
 
 const items = ref<Inquiry[]>([])
 const loading = ref(true)
@@ -155,6 +158,7 @@ async function onAbandon(pending: Promise<unknown>, close: () => void = closeFor
         />
       </svg>
       <h1>架空フラワー こもれび<span class="note">（架空の店）</span></h1>
+      <slot name="staff" />
       <div class="end">
         <slot name="header" />
       </div>
@@ -187,6 +191,7 @@ async function onAbandon(pending: Promise<unknown>, close: () => void = closeFor
 
       <InquiryForm
         v-if="formOpen"
+        :receiver="receiver"
         @saved="onSaved"
         @cancel="closeForm"
         @uncertain="onUncertain"
@@ -221,7 +226,7 @@ async function onAbandon(pending: Promise<unknown>, close: () => void = closeFor
 
 <style scoped>
 .wrap { max-width: 1100px; margin: 0 auto; padding: 12px; }
-.brand { display: flex; align-items: center; gap: 10px; background: var(--head); border: 1px solid var(--line); border-radius: 18px; padding: 10px 18px; margin-bottom: 12px; }
+.brand { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; background: var(--head); border: 1px solid var(--line); border-radius: 18px; padding: 10px 18px; margin-bottom: 12px; }
 .brand svg { width: 34px; height: 34px; flex: none; }
 .brand h1 { margin: 0; font-size: 1.15em; }
 .end { margin-left: auto; flex: none; }

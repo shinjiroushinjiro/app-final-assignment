@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from 'vue'
-import { ApiError, MESSAGE_FAILED, registerInquiry, UncertainError, type Inquiry } from './api'
+import { ApiError, MESSAGE_FAILED, registerInquiry, UncertainError, type Inquiry, type Staff } from './api'
 import { toHalfWidth } from './text'
+
+// 左上で選んでいる使う人。保存の前に、切り替え忘れに気づけるように、欄に出す
+const props = defineProps<{ receiver?: Staff | null }>()
 
 const emit = defineEmits<{
   saved: [inquiry: Inquiry]
@@ -58,7 +61,7 @@ async function submit() {
   saving.value = true
   message.value = ''
   try {
-    pending = registerInquiry({ name: name.value, phone: phone.value })
+    pending = registerInquiry({ name: name.value, phone: phone.value, staffId: props.receiver?.id })
     emit('saved', await pending)
   } catch (e) {
     if (e instanceof UncertainError) {
@@ -112,6 +115,13 @@ function cancel() {
     @keydown="onEnter"
     @focusin="rememberInput"
   >
+    <p
+      v-if="receiver !== undefined"
+      class="receiver"
+      data-testid="receiver"
+    >
+      受けた人: <strong>{{ receiver ? receiver.name : '記録されません（名前を読み込めません）' }}</strong>
+    </p>
     <div class="grid">
       <label>
         <span>お名前（なくてもよい）</span>
@@ -192,6 +202,7 @@ function cancel() {
 
 <style scoped>
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px; margin: 10px 0; }
+.receiver { margin: 0 0 10px; }
 .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px 14px; }
 label > span { display: block; margin-bottom: 4px; font-size: 0.85em; color: var(--sub); }
 .actions { display: flex; align-items: center; gap: 8px; margin-top: 14px; }

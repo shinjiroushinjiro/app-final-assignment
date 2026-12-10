@@ -11,6 +11,7 @@ import java.time.temporal.ChronoUnit
 class InquiryService(
     private val store: InquiryStore,
     private val clock: Clock,
+    private val staff: StaffStore,
 ) {
     sealed interface RegisterResult {
         data class Registered(val inquiry: Inquiry) : RegisterResult
@@ -22,9 +23,19 @@ class InquiryService(
             is ValidationResult.Invalid -> RegisterResult.Rejected(checked.message)
             // 受けた日時は、利用者の入力ではなく、サーバーの時計（日本時間）で決める
             // DB の日時は秒までなので、秒までに切る（返事と、後で読む一覧が同じ値になる）
-            is ValidationResult.Valid -> RegisterResult.Registered(
-                store.add(checked.value, LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS)),
-            )
+            is ValidationResult.Valid -> {
+                // 名前は画面から受け取らず、番号からサーバーで引く
+                val receivedBy = request.staffId?.let { id ->
+                    staff.list().find { it.id == id }?.name
+                        ?: return RegisterResult.Rejected("使う人の名前が見つかりません。左上で選び直してください")
+                }
+                RegisterResult.Registered(
+                    store.add(
+                        checked.value.copy(receivedBy = receivedBy),
+                        LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS),
+                    ),
+                )
+            }
         }
 
     sealed interface UpdateResult {

@@ -27,6 +27,15 @@ export interface Inquiry {
   paid: boolean
   cardMessage: string | null
   noCard: boolean
+  /** 受けた人（受けた時の名前）。前の記録は空 */
+  receivedBy?: string | null
+}
+
+/** 使う人。 */
+export interface Staff {
+  id: number
+  name: string
+  manager: boolean
 }
 
 /** 書き足しで送る内容。記録を丸ごと送る（空の欄は、空になる）。 */
@@ -188,12 +197,28 @@ export type StatusAction = 'complete' | 'reopen'
 export const changeStatus = (id: number, version: number, action: StatusAction) =>
   write(`/api/inquiries/${id}/${action}`, 'POST', { version })
 
+/** 使う人の一覧と、追加・改名・削除。書き換えは、変えた後の一覧を返す。 */
+async function staff(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE', payload?: object): Promise<Staff[]> {
+  const response = await call(path, {
+    method,
+    ...(payload ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) } : {}),
+  })
+  const body: unknown = await response.json().catch(() => null)
+  if (!Array.isArray(body)) throw new ApiError(MESSAGE_FAILED)
+  return body as Staff[]
+}
+
+export const fetchStaff = () => staff('/api/staff', 'GET')
+export const addStaff = (name: string) => staff('/api/staff', 'POST', { name })
+export const renameStaff = (id: number, name: string) => staff(`/api/staff/${id}`, 'PUT', { name })
+export const deleteStaff = (id: number) => staff(`/api/staff/${id}`, 'DELETE')
+
 /** 登録する。名前は空でもよい。電話番号の形は、裏側が確かめる（決まりを 2 か所に持たない）。 */
-export async function registerInquiry(input: { name: string; phone: string }): Promise<Inquiry> {
+export async function registerInquiry(input: { name: string; phone: string; staffId?: number }): Promise<Inquiry> {
   const response = await call('/api/inquiries', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name: input.name, phone: input.phone }),
+    body: JSON.stringify({ name: input.name, phone: input.phone, staffId: input.staffId }),
   })
   const body: unknown = await response.json().catch(() => null)
   if (typeof body !== 'object' || body === null) throw new ApiError(MESSAGE_FAILED)

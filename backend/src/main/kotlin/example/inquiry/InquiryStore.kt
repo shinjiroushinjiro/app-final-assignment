@@ -34,16 +34,17 @@ class JdbcInquiryStore(private val jdbc: JdbcClient) : InquiryStore {
     override fun add(new: NewInquiry, receivedAt: LocalDateTime): Inquiry {
         val keys = GeneratedKeyHolder()
         jdbc.sql(
-            "INSERT INTO inquiries (customer_name, phone, status, received_at) " +
-                "VALUES (:name, :phone, :status, :receivedAt)",
+            "INSERT INTO inquiries (customer_name, phone, status, received_at, received_by) " +
+                "VALUES (:name, :phone, :status, :receivedAt, :receivedBy)",
         )
+            .param("receivedBy", new.receivedBy)
             .param("name", new.customerName)
             .param("phone", new.phone)
             .param("status", InquiryStatus.ON_HOLD.name)
             .param("receivedAt", receivedAt)
             .update(keys)
         val id = requireNotNull(keys.key) { "保存した番号を受け取れませんでした" }.toLong()
-        return Inquiry(id, new.customerName, new.phone, InquiryStatus.ON_HOLD, receivedAt)
+        return Inquiry(id, new.customerName, new.phone, InquiryStatus.ON_HOLD, receivedAt, receivedBy = new.receivedBy)
     }
 
     override fun listNewestFirst(limit: Int): List<Inquiry> =
@@ -107,6 +108,7 @@ class JdbcInquiryStore(private val jdbc: JdbcClient) : InquiryStore {
         pickupDate = rs.getObject("pickup_date", LocalDate::class.java),
         pickupTime = rs.getString("pickup_time"),
         version = rs.getInt("version"),
+        receivedBy = rs.getString("received_by"),
         order = OrderDetails(
             receiveWay = rs.getString("receive_way")?.let { ReceiveWay.valueOf(it) },
             postalCode = rs.getString("postal_code"),
@@ -123,6 +125,6 @@ class JdbcInquiryStore(private val jdbc: JdbcClient) : InquiryStore {
     private companion object {
         const val SELECT = "SELECT id, customer_name, phone, status, received_at, " +
             "request_detail, budget, pickup_date, pickup_time, version, receive_way, postal_code, prefecture, " +
-            "city, building, payment_method, paid, card_message, no_card FROM inquiries"
+            "city, building, payment_method, paid, card_message, no_card, received_by FROM inquiries"
     }
 }

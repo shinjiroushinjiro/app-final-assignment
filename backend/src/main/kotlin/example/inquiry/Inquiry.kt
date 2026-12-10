@@ -47,6 +47,8 @@ data class Inquiry(
     /** 返事では、この中の欄を、ほかの欄と同じ段に並べる。 */
     @get:JsonUnwrapped
     val order: OrderDetails = OrderDetails(),
+    /** 受けた人（受けた時の名前の文字）。書き足しても変わらない。 */
+    val receivedBy: String? = null,
 ) {
     /** 今の中身（完了を取り消す時に、受付中か保留かを決める）。 */
     fun asChange() = InquiryChange(customerName, phone, requestDetail, budget, pickupDate, pickupTime, order)
@@ -112,15 +114,17 @@ class InquiryUpdateRequest {
 data class NewInquiry(
     val customerName: String?,
     val phone: String,
+    val receivedBy: String? = null,
 )
 
 /**
  * 画面から届く、登録の依頼。
- * 受け取る項目は name と phone だけ。ほかの項目（status・receivedAt など）が付いてきても読まない。
+ * 受け取る項目は name・phone・staffId（使う人の番号）だけ。ほかの項目（status・receivedAt など）が付いてきても読まない。
  */
 class InquiryRequest {
     var name: String? = null
     var phone: String? = null
+    var staffId: Long? = null
 }
 
 /** エラーの返事。内部の情報（例外の名前・SQL など）は入れない。 */

@@ -40,6 +40,7 @@ const detailOf = (item: Inquiry): [string, string | null | undefined][] => [
   ['支払い', item.paid ? '済み' : 'まだ'],
   ['カード', item.noCard ? 'なし' : item.cardMessage],
   ['受けた日時', formatReceived(item.receivedAt)],
+  ['受けた人', item.receivedBy],
 ]
 
 const needed = (item: Inquiry) => missingFields({ ...item, name: item.customerName })

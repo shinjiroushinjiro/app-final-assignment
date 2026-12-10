@@ -3,8 +3,9 @@
 // 途中で切れた時は、今の画面（App）を消さずに、上からログインの欄を覆いかぶせる（打ちかけを残す）。
 import { nextTick, onMounted, onUnmounted, ref } from 'vue'
 import App from './App.vue'
-import { ApiError, fetchSession, logout, MESSAGE_FAILED, onSessionExpired, type SessionState } from './api'
+import { ApiError, fetchSession, logout, MESSAGE_FAILED, onSessionExpired, type SessionState, type Staff } from './api'
 import LoginPanel from './LoginPanel.vue'
+import StaffPicker from './StaffPicker.vue'
 
 const CHECK_EVERY_MS = 60_000
 
@@ -12,6 +13,8 @@ const view = ref<'checking' | 'unreachable' | 'setup' | 'login' | 'app'>('checki
 const expired = ref(false)
 const logoutError = ref('')
 const app = ref<InstanceType<typeof App> | null>(null)
+const picker = ref<InstanceType<typeof StaffPicker> | null>(null)
+const receiver = ref<Staff | null>(null)
 let returnTo: Element | null = null
 // ログインのやり直しより前に聞いた返事は、使わない
 let generation = 0
@@ -53,6 +56,7 @@ function resume() {
   logoutError.value = ''
   // 切れている間に失敗した一覧を、読み直す
   void app.value?.load()
+  void picker.value?.load()
   void nextTick(() => {
     if (returnTo instanceof HTMLElement && returnTo.isConnected) returnTo.focus()
   })
@@ -130,7 +134,16 @@ onUnmounted(() => {
 
   <template v-else-if="view === 'app'">
     <div :inert="expired">
-      <App ref="app">
+      <App
+        ref="app"
+        :receiver="receiver"
+      >
+        <template #staff>
+          <StaffPicker
+            ref="picker"
+            @select="receiver = $event"
+          />
+        </template>
         <template #header>
           <button
             type="button"
