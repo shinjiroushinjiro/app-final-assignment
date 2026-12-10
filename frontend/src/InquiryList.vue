@@ -39,11 +39,18 @@ const detailOf = (item: Inquiry): [string, string | null | undefined][] => [
   ['支払い方法', METHOD_LABELS[item.paymentMethod ?? '']],
   ['支払い', item.paid ? '済み' : 'まだ'],
   ['メッセージカード', item.cardMessage || 'カードなし'],
+  ['相談', item.consulting ? 'する' : 'しない'],
+  ['こちらから電話', item.callRequested ? '電話する' : '電話しない'],
+  ...(item.callMemo ? [['電話のメモ', item.callMemo] as [string, string]] : []),
   ['受けた日時', formatReceived(item.receivedAt)],
   ['受けた人', item.receivedBy],
 ]
 
 const needed = (item: Inquiry) => missingFields({ ...item, name: item.customerName })
+
+// 渡し終えた記録には、電話の行を出さない
+const toCall = (item: Inquiry) => item.callRequested && item.status !== 'DONE'
+const firstLine = (memo: string | null) => memo?.split('\n')[0] ?? ''
 
 // 状態は、色と文字の両方で示す（色だけにしない）
 const STATUS: Record<InquiryStatus, { label: string; css: string }> = {
@@ -123,7 +130,7 @@ function statusOf(status: InquiryStatus) {
           >
             <!-- 行のどこを押しても開く。キーボードでは、名前のボタンで開く（その押下も、行に届く） -->
             <tr
-              class="row"
+              :class="['row', { 'with-call': toCall(item) }]"
               data-testid="row"
               @click="toggle(item.id)"
             >
@@ -161,6 +168,16 @@ function statusOf(status: InquiryStatus) {
               </td>
             </tr>
             <tr
+              v-if="toCall(item)"
+              class="call-line"
+              data-testid="call-line"
+              @click="toggle(item.id)"
+            >
+              <td colspan="6">
+                <strong>こちらから電話</strong> {{ firstLine(item.callMemo) }}
+              </td>
+            </tr>
+            <tr
               v-if="openId === item.id"
               class="detail"
               data-testid="detail"
@@ -176,7 +193,7 @@ function statusOf(status: InquiryStatus) {
                   </template>
                 </dl>
                 <p
-                  v-if="item.status === 'ON_HOLD' && needed(item).length"
+                  v-if="item.status === 'ON_HOLD' && !item.callRequested && needed(item).length"
                   class="need"
                   data-testid="need-row"
                 >
@@ -244,7 +261,10 @@ tr:last-child td { border-bottom: 0; }
 .detail td { background: var(--soft); }
 dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; margin: 0 0 10px; }
 dt { color: var(--sub); font-size: 0.85em; }
-dd { margin: 0; overflow-wrap: anywhere; }
+dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.with-call td { border-bottom: 0; }
+.call-line { cursor: pointer; }
+.call-line td { padding-top: 0; font-size: 0.9em; }
 .need { margin: 0 0 10px; font-weight: bold; }
 th:nth-child(2) { width: 24%; }
 th:nth-child(4) { width: 24%; }
@@ -253,7 +273,8 @@ th:last-child, td[data-testid="paid"] { white-space: nowrap; }
 /* 狭い幅（スマホ）では、1 件を 2 列に積む。列の見出しは出さない */
 @media (max-width: 700px) {
   thead { display: none; }
-  table, tbody, .row, .detail, .detail td { display: block; }
+  table, tbody, .row, .detail, .detail td, .call-line, .call-line td { display: block; }
+  .row.with-call { border-bottom: 0; }
   .row { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; padding: 10px; border-bottom: 1px solid var(--line); }
   .row td { padding: 0; border: 0; }
   td[data-testid="paid"]::before { content: "支払い: "; } /* 見出しが無いので、何の「まだ」かを添える */

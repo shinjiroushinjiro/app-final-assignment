@@ -143,12 +143,14 @@ class InquiryStoreDbTest {
             ReceiveWay.DELIVERY, "000-0000", "架空県", "架空市見本町1-1", "見本ビル", PaymentMethod.QR,
             paid = true, cardMessage = "おめでとう😀",
         )
-        val change = InquiryChange("花子", "09000000000", "花束😀", "3000円", LocalDate.parse("2026-12-24"), "午前中", order)
+        val change = InquiryChange("花子", "09000000000", "花束😀", "3000円", LocalDate.parse("2026-12-24"), "午前中", order,
+            FollowUp(callMemo = "在庫を確かめる\n折り返す😀"))
 
         assertTrue(store.update(saved.id, 1, change, change.status()))
         val after = saved.copy(
             customerName = "花子", status = InquiryStatus.ACCEPTED, requestDetail = "花束😀", budget = "3000円",
             pickupDate = LocalDate.parse("2026-12-24"), pickupTime = "午前中", version = 2, order = order,
+            followUp = change.followUp,
         )
         assertEquals(after, store.find(saved.id))
 
@@ -156,6 +158,17 @@ class InquiryStoreDbTest {
         assertFalse(store.update(saved.id, 1, other, other.status()))
         assertFalse(store.update(saved.id + 1, 1, other, other.status()))
         assertEquals(listOf(after), store.listNewestFirst(10))
+    }
+
+    @Test
+    fun `登録の時の相談と電話は、状態と一緒に本物の DB に残る`() {
+        val at = LocalDateTime.parse("2026-12-09T21:30:00")
+        val consult = store.add(NewInquiry(null, "09000000001", followUp = FollowUp(consulting = true)), at)
+        val call = store.add(NewInquiry(null, "09000000002", followUp = FollowUp(true, true, "架空のメモ")), at)
+        assertEquals(InquiryStatus.CONSULTING, consult.status)
+        assertEquals(InquiryStatus.ON_HOLD, call.status)
+        assertEquals(consult, store.find(consult.id))
+        assertEquals(call, store.find(call.id))
     }
 
     @Test

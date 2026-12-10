@@ -36,7 +36,8 @@ class InMemoryInquiryStore : InquiryStore {
     override fun add(new: NewInquiry, receivedAt: LocalDateTime): Inquiry {
         failure?.let { throw it }
         val saved = Inquiry(
-            items.size + 1L, new.customerName, new.phone, InquiryStatus.ON_HOLD, receivedAt, receivedBy = new.receivedBy,
+            items.size + 1L, new.customerName, new.phone, new.followUp.status() ?: InquiryStatus.ON_HOLD, receivedAt,
+            receivedBy = new.receivedBy, followUp = new.followUp,
         )
         items.add(saved)
         return saved
@@ -66,6 +67,7 @@ class InMemoryInquiryStore : InquiryStore {
             pickupTime = change.pickupTime,
             version = expectedVersion + 1,
             order = change.order,
+            followUp = change.followUp,
         )
         return true
     }
@@ -344,13 +346,6 @@ class InquiryApiTest {
     }
 
     @Test
-    fun `相談中は、書き足しても状態が変わらない`() {
-        addOne()
-        store.items[0] = store.items[0].copy(status = InquiryStatus.CONSULTING)
-        mockMvc.perform(change(body(1, full))).andExpect(jsonPath("$.status").value("CONSULTING"))
-    }
-
-    @Test
     fun `完了と取り消しは、状態が合わない時・古い版・無い記録・版なしを断り、何も変えない`() {
         val before = addOne() // 保留
         val cases = listOf(
@@ -452,6 +447,36 @@ class InquiryApiTest {
         mockMvc.perform(change(body(version, full + ("budget" to " 　 "))))
             .andExpect(jsonPath("$.status").value("ON_HOLD"))
             .andExpect(jsonPath("$.budget").value(null as String?))
+    }
+
+    @Test
+    fun `相談は相談中、電話するは保留を優先。戻すと中身で決まり、電話のメモは残る`() {
+        addOne()
+        fun send(version: Int, extra: String) =
+            mockMvc.perform(change(body(version, full).dropLast(1) + ",$extra}")).andExpect(status().isOk)
+
+        send(1, """"consulting":true""")
+            .andExpect(jsonPath("$.status").value("CONSULTING"))
+            .andExpect(jsonPath("$.consulting").value(true))
+        send(2, """"consulting":true,"callRequested":true,"callMemo":" 在庫を確かめる\r\n折り返す """")
+            .andExpect(jsonPath("$.status").value("ON_HOLD"))
+            .andExpect(jsonPath("$.callMemo").value("在庫を確かめる\n折り返す"))
+        send(3, """"callRequested":false,"callMemo":"在庫を確かめる"""")
+            .andExpect(jsonPath("$.status").value("ACCEPTED"))
+            .andExpect(jsonPath("$.callMemo").value("在庫を確かめる"))
+    }
+
+    @Test
+    fun `電話のメモは 500 文字まで。改行のほかの制御文字は断る`() {
+        addOne()
+        for ((memo, message) in listOf(
+            "あ".repeat(501) to "電話のメモは 500 文字までです",
+            "a\\tb" to "電話のメモに使えない文字があります",
+        )) {
+            mockMvc.perform(change(body(1, full + ("callMemo" to memo))))
+                .andExpect(status().isBadRequest)
+                .andExpect(jsonPath("$.message").value(message))
+        }
     }
 
     @Test

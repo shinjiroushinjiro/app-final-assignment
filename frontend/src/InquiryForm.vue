@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { ApiError, MESSAGE_FAILED, registerInquiry, UncertainError, type Inquiry, type Staff } from './api'
+import FollowUpFields from './FollowUpFields.vue'
 import { toHalfWidth } from './text'
 
 // 左上で選んでいる使う人。保存の前に、切り替え忘れに気づけるように、欄に出す
@@ -15,6 +16,9 @@ const emit = defineEmits<{
 
 const name = ref('')
 const phone = ref('')
+const consulting = ref(false)
+const callRequested = ref(false)
+const callMemo = ref('')
 const saving = ref(false) // 保存の返事を待っている間（もう一度押せなくする）
 const message = ref('')
 const askDiscard = ref(false)
@@ -23,10 +27,11 @@ const phoneInput = ref<HTMLInputElement | null>(null)
 const keepButton = ref<HTMLButtonElement | null>(null)
 
 let pending: Promise<Inquiry> | null = null // 送って、返事を待っている登録
-let lastInput: HTMLInputElement | null = null // 直前にいた欄（確認を閉じた後に戻る）
+let lastInput: HTMLElement | null = null // 直前にいた欄（確認を閉じた後に戻る）
 
 // 書きかけ（打ったが、まだ保存していない）
-const dirty = computed(() => name.value !== '' || phone.value !== '')
+const dirty = computed(() =>
+  name.value !== '' || phone.value !== '' || consulting.value || callRequested.value || callMemo.value !== '')
 
 onMounted(() => nameInput.value?.focus())
 
@@ -50,9 +55,12 @@ function onEnter(event: KeyboardEvent) {
     return
   }
   if (event.key !== 'Enter') return
-  if (!(event.target instanceof HTMLInputElement)) return // ボタンの上の Enter は、そのボタンを押す
+  // ボタンの上の Enter はそのボタンを押し、メモの Enter は改行する
+  if (!(event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement)) return
   event.preventDefault()
-  if (event.target === nameInput.value) phoneInput.value?.focus()
+  const form = event.currentTarget as HTMLFormElement
+  const fields = [...form.querySelectorAll<HTMLElement>('input, select, textarea')]
+  fields[fields.indexOf(event.target) + 1]?.focus()
 }
 
 async function submit() {
@@ -61,7 +69,14 @@ async function submit() {
   saving.value = true
   message.value = ''
   try {
-    pending = registerInquiry({ name: name.value, phone: phone.value, staffId: props.receiver?.id })
+    pending = registerInquiry({
+      name: name.value,
+      phone: phone.value,
+      staffId: props.receiver?.id,
+      consulting: consulting.value,
+      callRequested: callRequested.value,
+      callMemo: callMemo.value,
+    })
     emit('saved', await pending)
   } catch (e) {
     if (e instanceof UncertainError) {
@@ -91,7 +106,7 @@ function keepEditing() {
 }
 
 function rememberInput(event: FocusEvent) {
-  if (event.target instanceof HTMLInputElement) lastInput = event.target
+  if (!(event.target instanceof HTMLButtonElement)) lastInput = event.target as HTMLElement
 }
 
 /** やめる。書きかけがあれば、消す前に確かめる。 */
@@ -143,6 +158,11 @@ function cancel() {
           @change="fixPhone"
         >
       </label>
+      <FollowUpFields
+        v-model:consulting="consulting"
+        v-model:call-requested="callRequested"
+        v-model:call-memo="callMemo"
+      />
     </div>
 
     <p

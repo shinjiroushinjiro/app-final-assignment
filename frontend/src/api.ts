@@ -29,6 +29,11 @@ export interface Inquiry {
   noCard: boolean
   /** 受けた人（受けた時の名前）。前の記録は空 */
   receivedBy?: string | null
+  /** 相談（する と相談中） */
+  consulting: boolean
+  /** こちらから電話する（する と保留を優先） */
+  callRequested: boolean
+  callMemo: string | null
 }
 
 /** 使う人。 */
@@ -55,6 +60,10 @@ export interface InquiryInput {
   paid: boolean
   /** 空は「カードなし」 */
   cardMessage: string
+  consulting: boolean
+  callRequested: boolean
+  /** 「電話しない」でも残す */
+  callMemo: string
 }
 
 /** 画面にそのまま出してよい、短い日本語の文を持つ失敗。 */
@@ -214,11 +223,26 @@ export const renameStaff = (id: number, name: string) => staff(`/api/staff/${id}
 export const deleteStaff = (id: number) => staff(`/api/staff/${id}`, 'DELETE')
 
 /** 登録する。名前は空でもよい。電話番号の形は、裏側が確かめる（決まりを 2 か所に持たない）。 */
-export async function registerInquiry(input: { name: string; phone: string; staffId?: number }): Promise<Inquiry> {
+export async function registerInquiry(input: {
+  name: string
+  phone: string
+  staffId?: number
+  consulting?: boolean
+  callRequested?: boolean
+  callMemo?: string
+}): Promise<Inquiry> {
   const response = await call('/api/inquiries', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name: input.name, phone: input.phone, staffId: input.staffId }),
+    // 付けていないものは、送らない
+    body: JSON.stringify({
+      name: input.name,
+      phone: input.phone,
+      staffId: input.staffId,
+      consulting: input.consulting || undefined,
+      callRequested: input.callRequested || undefined,
+      callMemo: input.callMemo || undefined,
+    }),
   })
   const body: unknown = await response.json().catch(() => null)
   if (typeof body !== 'object' || body === null) throw new ApiError(MESSAGE_FAILED)

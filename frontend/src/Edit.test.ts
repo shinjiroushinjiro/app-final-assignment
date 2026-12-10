@@ -18,7 +18,7 @@ const full = {
 }
 const emptyOrder = {
   receiveWay: '', postalCode: '', prefecture: '', city: '', building: '', paymentMethod: '', paid: false,
-  cardMessage: '',
+  cardMessage: '', consulting: false, callRequested: false, callMemo: '',
 }
 
 /** 選ぶ欄（select）や、チェックの欄を変える。 */
@@ -155,6 +155,37 @@ describe('画面: 書き足し', () => {
     await vi.waitFor(() => expect(field.value).toBe('カードなし'))
     field.focus()
     await vi.waitFor(() => expect(field.value).toBe(''))
+  })
+
+  it('「電話する」でメモの欄が出て、保留になると知らせる。「電話しない」に戻してもメモは残して送る', async () => {
+    const v = await openEdit(record(full), json(record({ ...full, version: 2 })))
+    const memo = () => v.element.querySelector<HTMLTextAreaElement>('textarea[name="callMemo"]')
+    const select = (name: string) => v.get<HTMLSelectElement>(`select[name="${name}"]`)
+    expect(memo()).toBeNull()
+    // 値が true / false の欄は、何番目かで選ぶ（0: しない、1: する）
+    const pickAt = (name: string, index: number) => {
+      select(name).selectedIndex = index
+      select(name).dispatchEvent(new Event('change', { bubbles: true }))
+    }
+    pickAt('consulting', 1)
+    await vi.waitFor(() => expect(v.text('need')).toContain('「相談中」になります'))
+    pickAt('callRequested', 1)
+    await vi.waitFor(() => expect(v.text('need')).toContain('「保留」になります'))
+    type(v.get<HTMLInputElement>('textarea[name="callMemo"]'), '在庫を確かめる')
+    pickAt('callRequested', 0)
+    await vi.waitFor(() => expect(memo()).toBeNull())
+    v.click('submit')
+    await v.closed()
+    expect(v.sent(1)).toMatchObject({ consulting: true, callRequested: false, callMemo: '在庫を確かめる' })
+  })
+
+  it('電話する記録は、行の下にメモの 1 行目が出て、開くと全部読める', async () => {
+    const v = await openList(record({ callRequested: true, callMemo: '在庫を確かめる\n折り返す' }))
+    expect(v.text('call-line')).toContain('こちらから電話')
+    expect(v.text('call-line')).toContain('在庫を確かめる')
+    expect(v.text('call-line')).not.toContain('折り返す')
+    expect(v.text('detail')).toContain('折り返す')
+    expect(v.has('[data-testid="need-row"]')).toBe(false)
   })
 
   it('一覧と開いた内容に、支払いと受け取り方が出る', async () => {

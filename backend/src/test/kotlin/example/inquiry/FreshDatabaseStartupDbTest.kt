@@ -50,7 +50,7 @@ class FreshDatabaseStartupDbTest {
         assertEquals(listOf("inquiries", "login_password", "staff"), tablesIn(TestDatabase.NAME))
         assertEquals(listOf("flyway_schema_history"), tablesIn(TestDatabase.META))
         val applied = TestDatabase.adminQuery("SELECT COUNT(*) FROM `${TestDatabase.META}`.flyway_schema_history WHERE success = 1") { it.getInt(1) }
-        assertEquals(8, applied)
+        assertEquals(9, applied)
     }
 
     @Test
@@ -98,7 +98,7 @@ class FreshDatabaseStartupDbTest {
         start().use { }
         start().use { }
         val rows = TestDatabase.adminQuery("SELECT COUNT(*) FROM `${TestDatabase.META}`.flyway_schema_history") { it.getInt(1) }
-        assertEquals(8, rows)
+        assertEquals(9, rows)
     }
 
     @Test

@@ -6,6 +6,7 @@ import {
   type Inquiry, type InquiryInput,
 } from './api'
 import CardField from './CardField.vue'
+import FollowUpFields from './FollowUpFields.vue'
 import TimePicker from './TimePicker.vue'
 import { METHOD_LABELS, missingFields, todayInJapan, toHalfWidth, WAY_LABELS } from './text'
 
@@ -21,6 +22,7 @@ const LABELS: Record<keyof InquiryInput, string> = {
   name: 'お名前', phone: '電話番号', requestDetail: '用件', budget: '予算', pickupDate: '受取日', pickupTime: '受取の時刻',
   receiveWay: '受け取り方', postalCode: '郵便番号', prefecture: '都道府県', city: '市区町村と番地', building: '建物名',
   paymentMethod: '支払い方法', paid: '支払い', cardMessage: 'メッセージカード',
+  consulting: '相談', callRequested: 'こちらから電話', callMemo: '電話のメモ',
 }
 const KEYS = Object.keys(LABELS) as (keyof InquiryInput)[]
 
@@ -28,6 +30,8 @@ const KEYS = Object.keys(LABELS) as (keyof InquiryInput)[]
 function shown(key: keyof InquiryInput, value: string | boolean): string {
   if (key === 'paid') return value ? '済み' : 'まだ'
   if (key === 'cardMessage') return String(value) || 'カードなし'
+  if (key === 'consulting') return value ? 'する' : 'しない'
+  if (key === 'callRequested') return value ? '電話する' : '電話しない'
   if (key === 'receiveWay') return WAY_LABELS[String(value)] ?? '空'
   if (key === 'paymentMethod') return METHOD_LABELS[String(value)] ?? '空'
   return String(value) || '空'
@@ -49,6 +53,9 @@ function valuesOf(item: Inquiry): InquiryInput {
     paymentMethod: item.paymentMethod ?? '',
     paid: item.paid ?? false,
     cardMessage: item.cardMessage ?? '',
+    consulting: item.consulting ?? false,
+    callRequested: item.callRequested ?? false,
+    callMemo: item.callMemo ?? '',
   }
 }
 
@@ -86,12 +93,14 @@ const needText = computed(() => {
     if (!values.paid) return status.value === 'DONE' ? '保存すると「未払い」になります' : '保存しても「未払い」のままです'
     if (status.value === 'DONE') return '保存しても「完了」のままです'
   }
+  if (values.callRequested) return '保存すると「保留」になります（こちらから電話するため）'
+  if (values.consulting) return '保存すると「相談中」になります'
   return missing.value.length ? `受付中にするには: ${missing.value.join('・')}` : '保存すると「受付中」になります'
 })
 const past = computed(() => values.pickupDate !== '' && values.pickupDate < todayInJapan())
 
 const inputs = () =>
-  [...(form.value?.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input, select') ?? [])].filter((e) => !e.disabled)
+  [...(form.value?.querySelectorAll<HTMLElement>('input, select, textarea') ?? [])].filter((e) => !e.matches(':disabled'))
 
 // 「足りない項目」の名前から、その欄を探す
 const FIELD_OF: Record<string, string> = {
@@ -224,7 +233,7 @@ function keepEditing() {
 }
 
 function rememberInput(event: FocusEvent) {
-  if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) lastInput = event.target
+  if (!(event.target instanceof HTMLButtonElement)) lastInput = event.target as HTMLElement
 }
 
 function cancel() {
@@ -405,6 +414,11 @@ defineExpose({ requestClose })
         </select>
       </label>
       <CardField v-model="values.cardMessage" />
+      <FollowUpFields
+        v-model:consulting="values.consulting"
+        v-model:call-requested="values.callRequested"
+        v-model:call-memo="values.callMemo"
+      />
     </fieldset>
 
     <p

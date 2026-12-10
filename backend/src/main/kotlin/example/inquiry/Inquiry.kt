@@ -32,6 +32,21 @@ data class OrderDetails(
             (receiveWay != ReceiveWay.DELIVERY || (prefecture != null && city != null))
 }
 
+/** 相談と、こちらから電話する（段階 5-1）。 */
+data class FollowUp(
+    val consulting: Boolean = false,
+    val callRequested: Boolean = false,
+    /** 「電話しない」に戻しても残す。 */
+    val callMemo: String? = null,
+) {
+    /** この中身で決まる状態。電話するなら保留（店が動く方を優先）、相談なら相談中。どちらでもなければ null。 */
+    fun status(): InquiryStatus? = when {
+        callRequested -> InquiryStatus.ON_HOLD
+        consulting -> InquiryStatus.CONSULTING
+        else -> null
+    }
+}
+
 /** 保存してある問い合わせ。 */
 data class Inquiry(
     val id: Long,
@@ -50,9 +65,11 @@ data class Inquiry(
     val order: OrderDetails = OrderDetails(),
     /** 受けた人（受けた時の名前の文字）。書き足しても変わらない。 */
     val receivedBy: String? = null,
+    @get:JsonUnwrapped
+    val followUp: FollowUp = FollowUp(),
 ) {
-    /** 今の中身（完了を取り消す時に、受付中か保留かを決める）。 */
-    fun asChange() = InquiryChange(customerName, phone, requestDetail, budget, pickupDate, pickupTime, order)
+    /** 今の中身（完了を取り消す時に、どの状態に戻すかを決める）。 */
+    fun asChange() = InquiryChange(customerName, phone, requestDetail, budget, pickupDate, pickupTime, order, followUp)
 }
 
 /** 完了・取り消しの依頼。画面が持っている版の番号だけを受け取る。 */
@@ -69,22 +86,22 @@ data class InquiryChange(
     val pickupDate: LocalDate?,
     val pickupTime: String?,
     val order: OrderDetails = OrderDetails(),
+    val followUp: FollowUp = FollowUp(),
 ) {
-    /** 要件定義書 7・12 章: メモ以外が全部そろえば受付中、抜けがあれば保留。 */
-    fun status(): InquiryStatus =
-        if (listOf(customerName, requestDetail, budget, pickupDate, pickupTime).all { it != null } && order.complete()) {
-            InquiryStatus.ACCEPTED
-        } else {
-            InquiryStatus.ON_HOLD
-        }
+    /** 要件定義書 7・12 章: 電話・相談が無く、メモ以外が全部そろえば受付中、抜けがあれば保留。 */
+    fun status(): InquiryStatus = followUp.status() ?: if (
+        listOf(customerName, requestDetail, budget, pickupDate, pickupTime).all { it != null } && order.complete()
+    ) {
+        InquiryStatus.ACCEPTED
+    } else {
+        InquiryStatus.ON_HOLD
+    }
 
     /**
      * 書き足した後の状態（要件定義書 6 章）。
-     * - 相談中は変えない（切り替えは段階 4）
      * - 渡した後（完了・未払い）に支払いが「まだ」なら、未払い。未払いを済みにしたら、中身で受付中か保留に戻る
      */
     fun statusAfterSave(current: InquiryStatus): InquiryStatus = when {
-        current == InquiryStatus.CONSULTING -> current
         current == InquiryStatus.DONE && order.paid -> current
         (current == InquiryStatus.DONE || current == InquiryStatus.UNPAID) && !order.paid -> InquiryStatus.UNPAID
         else -> status()
@@ -109,6 +126,9 @@ class InquiryUpdateRequest {
     var paid: Boolean? = null
     var cardMessage: String? = null
     var noCard: Boolean? = null
+    var consulting: Boolean? = null
+    var callRequested: Boolean? = null
+    var callMemo: String? = null
 }
 
 /** 登録しようとする内容（入力チェックを通った後のもの）。状態と受けた日時は、利用者が決められない。 */
@@ -116,16 +136,20 @@ data class NewInquiry(
     val customerName: String?,
     val phone: String,
     val receivedBy: String? = null,
+    val followUp: FollowUp = FollowUp(),
 )
 
 /**
  * 画面から届く、登録の依頼。
- * 受け取る項目は name・phone・staffId（使う人の番号）だけ。ほかの項目（status・receivedAt など）が付いてきても読まない。
+ * 受け取る項目は name・phone・staffId（使う人の番号）・相談と電話だけ。ほかの項目（status・receivedAt など）が付いてきても読まない。
  */
 class InquiryRequest {
     var name: String? = null
     var phone: String? = null
     var staffId: Long? = null
+    var consulting: Boolean? = null
+    var callRequested: Boolean? = null
+    var callMemo: String? = null
 }
 
 /** エラーの返事。内部の情報（例外の名前・SQL など）は入れない。 */
