@@ -202,6 +202,36 @@ describe('画面: 登録', () => {
     expect(rows(element)[0].textContent).toContain('次郎')
   })
 
+  /** 一覧が読めなかった後に、登録だけ成功させる。reload は、その後の読み直しの返事。 */
+  async function saveAfterListError(reload: Response) {
+    const fetchMock = vi.fn()
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockResolvedValueOnce(json(item(2, '花子'), 201))
+      .mockResolvedValueOnce(reload)
+    const { element } = await show(fetchMock)
+    pick<HTMLButtonElement>(element, '[data-testid="open-form"]').click()
+    const phone = await vi.waitFor(() => pick<HTMLInputElement>(element, 'input[name="phone"]'))
+    type(phone, '09000000000')
+    pick<HTMLButtonElement>(element, '[data-testid="submit"]').click()
+    await vi.waitFor(() => expect(element.querySelector('form')).toBeNull())
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3))
+    await vi.waitFor(() => expect(element.textContent).not.toContain('読み込んでいます'))
+    return element
+  }
+
+  it('一覧が読めなかった後に登録できたら、一覧を読み直す', async () => {
+    const element = await saveAfterListError(json([item(2, '花子'), item(1, '太郎')]))
+    await vi.waitFor(() => expect(rows(element)).toHaveLength(2))
+    expect(element.querySelector('h2')!.textContent).toContain('（2 件）')
+  })
+
+  it('読み直しも失敗したら、登録した行と理由を両方出し、件数は出さない（1 件しか無いと取り違えない）', async () => {
+    const element = await saveAfterListError(json({}, 500))
+    expect(rows(element)).toHaveLength(1)
+    expect(pick(element, '[data-testid="list-error"]').textContent).toContain('うまくいきませんでした')
+    expect(element.querySelector('h2')!.textContent).not.toContain('件')
+  })
+
   it('やめると、入力欄が閉じて、一覧は変わらない', async () => {
     const { element } = await show(vi.fn().mockResolvedValue(json([item(1, '太郎')])))
     pick<HTMLButtonElement>(element, '[data-testid="open-form"]').click()

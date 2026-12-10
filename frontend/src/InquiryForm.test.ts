@@ -236,6 +236,12 @@ describe('登録の欄: やめる', () => {
     expect(onCancel).not.toHaveBeenCalled()
   })
 
+  it('漢字の変換中の Esc では、閉じない', () => {
+    const { name, onCancel } = open()
+    press(name, 'Escape', true)
+    expect(onCancel).not.toHaveBeenCalled()
+  })
+
   it('「やめる」は、「登録」と別の列（右端）に置く', () => {
     const { cancel } = open()
     expect(cancel().classList.contains('cancel')).toBe(true)
