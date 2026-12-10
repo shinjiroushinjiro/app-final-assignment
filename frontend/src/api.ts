@@ -18,6 +18,15 @@ export interface Inquiry {
   pickupTime: string | null
   /** 何回目の内容か。書き足す時に送り返す（古い画面からの保存を、裏側が断る） */
   version: number
+  receiveWay: 'VISIT' | 'DELIVERY' | null
+  postalCode: string | null
+  prefecture: string | null
+  city: string | null
+  building: string | null
+  paymentMethod: 'CASH' | 'QR' | 'TRANSFER' | null
+  paid: boolean
+  cardMessage: string | null
+  noCard: boolean
 }
 
 /** 書き足しで送る内容。記録を丸ごと送る（空の欄は、空になる）。 */
@@ -28,6 +37,15 @@ export interface InquiryInput {
   budget: string
   pickupDate: string
   pickupTime: string
+  receiveWay: string
+  postalCode: string
+  prefecture: string
+  city: string
+  building: string
+  paymentMethod: string
+  paid: boolean
+  cardMessage: string
+  noCard: boolean
 }
 
 /** 画面にそのまま出してよい、短い日本語の文を持つ失敗。 */

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import type { Inquiry, InquiryStatus } from './api'
-import { formatPickup, formatReceived, missingFields } from './text'
+import { formatPickup, formatReceived, METHOD_LABELS, missingFields, WAY_LABELS } from './text'
 
 defineProps<{
   items: Inquiry[]
@@ -24,13 +24,21 @@ function focusRow(id: number) {
 }
 defineExpose({ focusRow })
 
-const detailOf = (item: Inquiry) => [
+const addressOf = (item: Inquiry) =>
+  [item.postalCode && `〒${item.postalCode}`, item.prefecture, item.city, item.building].filter(Boolean).join(' ')
+
+const detailOf = (item: Inquiry): [string, string | null | undefined][] => [
   ['お名前', item.customerName],
   ['用件', item.requestDetail],
   ['予算（税込）', item.budget],
   ['受取日時', formatPickup(item.pickupDate, item.pickupTime)],
+  ['受け取り方', WAY_LABELS[item.receiveWay ?? '']],
+  ...(item.receiveWay === 'DELIVERY' ? [['お届け先', addressOf(item)] as [string, string]] : []),
+  ['支払い方法', METHOD_LABELS[item.paymentMethod ?? '']],
+  ['支払い', item.paid ? '済み' : 'まだ'],
+  ['カード', item.noCard ? 'なし' : item.cardMessage],
   ['受けた日時', formatReceived(item.receivedAt)],
-] as const
+]
 
 const needed = (item: Inquiry) => missingFields({ ...item, name: item.customerName })
 
@@ -99,6 +107,9 @@ function statusOf(status: InquiryStatus) {
             <th scope="col">
               受取日時
             </th>
+            <th scope="col">
+              支払い
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -140,13 +151,17 @@ function statusOf(status: InquiryStatus) {
               </td>
               <td>{{ item.requestDetail || '未記入' }}</td>
               <td>{{ formatPickup(item.pickupDate, item.pickupTime) }}</td>
+              <!-- 支払いの列は、色を付けない（要件定義書 12 章） -->
+              <td data-testid="paid">
+                {{ item.paid ? '済み' : 'まだ' }}
+              </td>
             </tr>
             <tr
               v-if="openId === item.id"
               class="detail"
               data-testid="detail"
             >
-              <td colspan="5">
+              <td colspan="6">
                 <dl>
                   <template
                     v-for="[label, value] in detailOf(item)"
@@ -195,19 +210,21 @@ tr:last-child td { border-bottom: 0; }
 .row { cursor: pointer; }
 .opener { border: 0; border-radius: 6px; padding: 0 4px; background: transparent; text-align: left; }
 .detail td { background: var(--soft); }
-dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0 0 10px; }
+dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; margin: 0 0 10px; }
 dt { color: var(--sub); font-size: 0.85em; }
 dd { margin: 0; overflow-wrap: anywhere; }
 .need { margin: 0 0 10px; font-weight: bold; }
 th:nth-child(2) { width: 24%; }
-th:nth-child(4) { width: 28%; }
-td:first-child, td[data-testid="phone"] { white-space: nowrap; }
+th:nth-child(4) { width: 24%; }
+th:last-child, td[data-testid="paid"] { white-space: nowrap; }
+.row td:first-child, td[data-testid="phone"] { white-space: nowrap; }
 /* 狭い幅（スマホ）では、1 件を 2 列に積む。列の見出しは出さない */
 @media (max-width: 700px) {
   thead { display: none; }
   table, tbody, .row, .detail, .detail td { display: block; }
   .row { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; padding: 10px; border-bottom: 1px solid var(--line); }
   .row td { padding: 0; border: 0; }
+  td[data-testid="paid"]::before { content: "支払い: "; } /* 見出しが無いので、何の「まだ」かを添える */
 }
 .badge { display: inline-block; padding: 2px 10px; border-radius: 6px; font-weight: bold; text-align: center; }
 .s-hold { background: var(--hold); }

@@ -7,9 +7,25 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 const record = (over: Record<string, unknown> = {}) => ({
   id: 1, customerName: '花子', phone: '09000000000', status: 'ON_HOLD', receivedAt: '2026-12-09T21:30:00',
-  requestDetail: null, budget: null, pickupDate: null, pickupTime: null, version: 1, ...over,
+  requestDetail: null, budget: null, pickupDate: null, pickupTime: null, version: 1,
+  receiveWay: null, postalCode: null, prefecture: null, city: null, building: null, paymentMethod: null, paid: false,
+  cardMessage: null, noCard: false, ...over,
 })
-const full = { requestDetail: '花束', budget: '3000円', pickupDate: '2027-12-24', pickupTime: '午前中' }
+const full = {
+  requestDetail: '花束', budget: '3000円', pickupDate: '2027-12-24', pickupTime: '午前中',
+  receiveWay: 'VISIT', paymentMethod: 'CASH', noCard: true,
+}
+const emptyOrder = {
+  receiveWay: '', postalCode: '', prefecture: '', city: '', building: '', paymentMethod: '', paid: false,
+  cardMessage: '', noCard: false,
+}
+
+/** 選ぶ欄（select）や、チェックの欄を変える。 */
+function choose(element: HTMLSelectElement | HTMLInputElement, value: string | boolean) {
+  if (typeof value === 'boolean') (element as HTMLInputElement).checked = value
+  else element.value = value
+  element.dispatchEvent(new Event('change', { bubbles: true }))
+}
 
 let current: { unmount: () => void } | undefined
 afterEach(() => {
@@ -71,14 +87,54 @@ describe('画面: 書き足し', () => {
     v.click('slot')
     await v.shown('slots')
     v.get('[data-slot="午前中"]').click()
+    choose(v.get<HTMLSelectElement>('select[name="receiveWay"]'), 'VISIT')
+    choose(v.get<HTMLSelectElement>('select[name="paymentMethod"]'), 'CASH')
+    choose(v.input('noCard'), true)
     await vi.waitFor(() => expect(v.text('need')).toContain('受付中」になります'))
     v.click('submit')
     await v.closed()
-    expect(v.sent(1)).toEqual({ version: 1, name: '花子', phone: '09000000000', ...full })
+    expect(v.sent(1)).toEqual({ version: 1, name: '花子', phone: '09000000000', ...emptyOrder, ...full })
     expect(v.fetchMock.mock.calls[1][0]).toBe('/api/inquiries/1')
     expect(v.text('row')).toContain('受付中')
     expect(v.text('row')).toContain('2027/12/24 午前中')
     await vi.waitFor(() => expect(document.activeElement).toBe(v.get('[data-row="1"]')))
+  })
+
+  it('配達を選ぶとお届け先が出て、都道府県と市区町村が足りない項目になる。郵便番号は半角に直す', async () => {
+    const v = await openEdit(record(), json(record({ version: 2 })))
+    expect(v.has('[data-testid="address"]')).toBe(false)
+    choose(v.get<HTMLSelectElement>('select[name="receiveWay"]'), 'DELIVERY')
+    await v.shown('address')
+    expect(v.text('need')).toContain('都道府県・市区町村と番地')
+    type(v.input('postalCode'), '０００－００００')
+    type(v.input('city'), '架空市見本町1-1')
+    v.click('submit')
+    await v.closed()
+    expect(v.sent(1)).toMatchObject({ receiveWay: 'DELIVERY', postalCode: '000-0000', city: '架空市見本町1-1' })
+  })
+
+  it('お届け先を打った後に来店へ変えると、保存されないことを先に知らせる', async () => {
+    const v = await openEdit(record({ receiveWay: 'DELIVERY', city: '架空市' }))
+    choose(v.get<HTMLSelectElement>('select[name="receiveWay"]'), 'VISIT')
+    await v.shown('address-dropped')
+  })
+
+  it('カードの文面がある間は「カードなし」を選べず、選んだ間は文面を打てない', async () => {
+    const v = await openEdit()
+    type(v.input('cardMessage'), 'おめでとう')
+    await vi.waitFor(() => expect(v.input('noCard').disabled).toBe(true))
+    type(v.input('cardMessage'), '')
+    await vi.waitFor(() => expect(v.input('noCard').disabled).toBe(false))
+    choose(v.input('noCard'), true)
+    await vi.waitFor(() => expect(v.input('cardMessage').disabled).toBe(true))
+  })
+
+  it('一覧と開いた内容に、支払いと受け取り方が出る', async () => {
+    const v = await openEdit(record({ ...full, paid: true }))
+    expect(v.text('paid').trim()).toBe('済み')
+    expect(v.text('detail')).toContain('来店')
+    expect(v.text('detail')).toContain('現金')
+    expect(v.text('detail')).not.toContain('お届け先')
   })
 
   it('入力を断られたら、理由を出して、打った内容を残す。直して保存し直せる', async () => {

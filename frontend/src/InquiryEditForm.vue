@@ -6,7 +6,7 @@ import {
   type Inquiry, type InquiryInput,
 } from './api'
 import TimePicker from './TimePicker.vue'
-import { missingFields, todayInJapan, toHalfWidth } from './text'
+import { METHOD_LABELS, missingFields, todayInJapan, toHalfWidth, WAY_LABELS } from './text'
 
 const props = defineProps<{ item: Inquiry }>()
 const emit = defineEmits<{
@@ -18,8 +18,19 @@ const emit = defineEmits<{
 
 const LABELS: Record<keyof InquiryInput, string> = {
   name: 'お名前', phone: '電話番号', requestDetail: '用件', budget: '予算', pickupDate: '受取日', pickupTime: '受取の時刻',
+  receiveWay: '受け取り方', postalCode: '郵便番号', prefecture: '都道府県', city: '市区町村と番地', building: '建物名',
+  paymentMethod: '支払い方法', paid: '支払い', cardMessage: 'カードの文面', noCard: 'カードなし',
 }
 const KEYS = Object.keys(LABELS) as (keyof InquiryInput)[]
+
+/** 保存されていた値を、画面の言葉にする。 */
+function shown(key: keyof InquiryInput, value: string | boolean): string {
+  if (key === 'paid') return value ? '済み' : 'まだ'
+  if (key === 'noCard') return value ? 'はい' : 'いいえ'
+  if (key === 'receiveWay') return WAY_LABELS[String(value)] ?? '空'
+  if (key === 'paymentMethod') return METHOD_LABELS[String(value)] ?? '空'
+  return String(value) || '空'
+}
 
 function valuesOf(item: Inquiry): InquiryInput {
   return {
@@ -29,7 +40,21 @@ function valuesOf(item: Inquiry): InquiryInput {
     budget: item.budget ?? '',
     pickupDate: item.pickupDate ?? '',
     pickupTime: item.pickupTime ?? '',
+    receiveWay: item.receiveWay ?? '',
+    postalCode: item.postalCode ?? '',
+    prefecture: item.prefecture ?? '',
+    city: item.city ?? '',
+    building: item.building ?? '',
+    paymentMethod: item.paymentMethod ?? '',
+    paid: item.paid ?? false,
+    cardMessage: item.cardMessage ?? '',
+    noCard: item.noCard ?? false,
   }
+}
+
+/** 値を 1 つ入れ替える（欄ごとに型が違うため、ここでまとめる）。 */
+function assign<K extends keyof InquiryInput>(key: K, from: InquiryInput) {
+  values[key] = from[key]
 }
 
 let initial = valuesOf(props.item) // 開いた時（読み直した時）の内容
@@ -48,23 +73,40 @@ const keepButton = ref<HTMLButtonElement | null>(null)
 const dateInput = ref<HTMLInputElement | null>(null)
 
 let pending: Promise<Inquiry> | null = null
-let lastInput: HTMLInputElement | null = null
+let lastInput: HTMLElement | null = null
 let afterClose: (() => void) | null = null // 閉じた後にすること（別の欄を開くなど）
 
 const dirty = computed(() => KEYS.some((key) => values[key] !== initial[key]))
 const missing = computed(() => missingFields(values))
 const past = computed(() => values.pickupDate !== '' && values.pickupDate < todayInJapan())
 
-const inputs = () => [...(form.value?.querySelectorAll<HTMLInputElement>('input') ?? [])]
+const inputs = () =>
+  [...(form.value?.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input, select') ?? [])].filter((e) => !e.disabled)
+
+// 「足りない項目」の名前から、その欄を探す
+const FIELD_OF: Record<string, string> = {
+  お名前: '[name="name"]', 用件: '[name="requestDetail"]', 予算: '[name="budget"]', 受取日: '[name="pickupDate"]',
+  受取の時刻: '[data-testid="slot"]', 受け取り方: '[name="receiveWay"]', 都道府県: '[name="prefecture"]',
+  市区町村と番地: '[name="city"]', 支払い方法: '[name="paymentMethod"]', カード: '[name="cardMessage"]',
+}
 
 /** 開いたら、次に埋める欄にカーソルを置く。全部あれば、お名前。 */
 onMounted(() => {
-  const empty = inputs().find((input) => input.value === '')
-  ;(empty ?? inputs()[0])?.focus()
+  const first = missing.value[0]
+  const target = first ? form.value?.querySelector<HTMLElement>(FIELD_OF[first] ?? '') : null
+  ;(target ?? inputs()[0])?.focus()
 })
+
+// 来店に変えると、打った（保存してあった）お届け先は残らないので、先に知らせる
+const addressDropped = computed(() =>
+  values.receiveWay !== 'DELIVERY' && [values.postalCode, values.prefecture, values.city, values.building].some((v) => v !== ''))
 
 function fixPhone() {
   values.phone = toHalfWidth(values.phone)
+}
+
+function fixPostal() {
+  values.postalCode = toHalfWidth(values.postalCode)
 }
 
 /** Enter で次の欄に移る。Esc は、やめる（確認が出ていれば「続ける」に戻る）。 */
@@ -76,15 +118,17 @@ function onKey(event: KeyboardEvent) {
     else cancel()
     return
   }
-  if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return
+  const target = event.target
+  if (event.key !== 'Enter' || !(target instanceof HTMLInputElement || target instanceof HTMLSelectElement)) return
   event.preventDefault()
   const all = inputs()
-  all[all.indexOf(event.target) + 1]?.focus()
+  all[all.indexOf(target) + 1]?.focus()
 }
 
 async function submit() {
   if (saving.value || reloading.value || gone.value) return
   fixPhone()
+  fixPostal()
   // 日付が打ちかけだと、値は空になる。そのまま送ると、前の日付が黙って消える
   if (dateInput.value?.validity.badInput) {
     message.value = '受取日が最後まで入っていません'
@@ -131,8 +175,8 @@ async function reload() {
     const now = valuesOf(latest)
     const conflicts: string[] = []
     for (const key of KEYS) {
-      if (values[key] === initial[key]) values[key] = now[key]
-      else if (now[key] !== initial[key] && now[key] !== values[key]) conflicts.push(`${LABELS[key]}（保存されていた内容: ${now[key] || '空'}）`)
+      if (values[key] === initial[key]) assign(key, now)
+      else if (now[key] !== initial[key] && now[key] !== values[key]) conflicts.push(`${LABELS[key]}（保存されていた内容: ${shown(key, now[key])}）`)
     }
     initial = now
     version = latest.version
@@ -169,7 +213,7 @@ function keepEditing() {
 }
 
 function rememberInput(event: FocusEvent) {
-  if (event.target instanceof HTMLInputElement) lastInput = event.target
+  if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) lastInput = event.target
 }
 
 function cancel() {
@@ -260,6 +304,116 @@ defineExpose({ requestClose })
         >受取日が過ぎています（保存はできます）</span>
       </label>
       <TimePicker v-model="values.pickupTime" />
+      <label>
+        <span>受け取り方</span>
+        <select
+          v-model="values.receiveWay"
+          name="receiveWay"
+        >
+          <option value="">未記入</option>
+          <option
+            v-for="(text, code) in WAY_LABELS"
+            :key="code"
+            :value="code"
+          >{{ text }}</option>
+        </select>
+      </label>
+
+      <!-- 配達の時だけ。ひとまとまりと分かるように、線で囲む -->
+      <div
+        v-if="values.receiveWay === 'DELIVERY'"
+        class="address"
+        data-testid="address"
+      >
+        <span class="caption">お届け先</span>
+        <label>
+          <span>郵便番号（なくてもよい）</span>
+          <input
+            v-model="values.postalCode"
+            name="postalCode"
+            maxlength="8"
+            inputmode="numeric"
+            @change="fixPostal"
+          >
+        </label>
+        <label>
+          <span>都道府県</span>
+          <input
+            v-model="values.prefecture"
+            name="prefecture"
+            maxlength="10"
+          >
+        </label>
+        <label>
+          <span>市区町村と番地</span>
+          <input
+            v-model="values.city"
+            name="city"
+            maxlength="100"
+          >
+        </label>
+        <label>
+          <span>建物名（なくてもよい）</span>
+          <input
+            v-model="values.building"
+            name="building"
+            maxlength="100"
+          >
+        </label>
+      </div>
+      <p
+        v-if="addressDropped"
+        class="warn wide"
+        data-testid="address-dropped"
+      >
+        「配達」でない時は、打ったお届け先は保存されません
+      </p>
+
+      <label>
+        <span>支払い方法</span>
+        <select
+          v-model="values.paymentMethod"
+          name="paymentMethod"
+        >
+          <option value="">未記入</option>
+          <option
+            v-for="(text, code) in METHOD_LABELS"
+            :key="code"
+            :value="code"
+          >{{ text }}</option>
+        </select>
+      </label>
+      <label>
+        <span>支払い</span>
+        <select
+          v-model="values.paid"
+          name="paid"
+        >
+          <option :value="false">まだ</option>
+          <option :value="true">済み</option>
+        </select>
+      </label>
+      <div>
+        <label>
+          <span>カードの文面</span>
+          <input
+            v-model="values.cardMessage"
+            name="cardMessage"
+            maxlength="100"
+            :disabled="values.noCard"
+          >
+        </label>
+        <!-- 打った文面が黙って消えないように、文面がある間は「カードなし」を選べない -->
+        <label class="check">
+          <input
+            v-model="values.noCard"
+            type="checkbox"
+            name="noCard"
+            :disabled="values.cardMessage !== '' && !values.noCard"
+          >
+          カードなし
+        </label>
+      </div>
     </fieldset>
 
     <p
@@ -347,5 +501,11 @@ label > span:first-child { display: block; margin-bottom: 4px; font-size: 0.85em
 .discard { margin-top: 12px; padding: 10px 14px; border: 1px solid var(--button-line); border-radius: 12px; background: var(--soft); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .discard p { flex-basis: 100%; margin: 0; }
 .grid > * { min-width: 0; }
+.wide, .address { grid-column: 1 / -1; }
+.address { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px 14px; padding: 12px 14px 14px; border: 1px solid var(--button-line); border-radius: 14px; background: var(--soft); }
+.address .caption { grid-column: 1 / -1; font-weight: bold; }
+.check { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+.check input { width: 20px; height: 20px; min-height: 0; }
+@media (max-width: 700px) { .address { grid-template-columns: 1fr; } }
 @media (max-width: 700px) { .grid { grid-template-columns: 1fr; } }
 </style>
