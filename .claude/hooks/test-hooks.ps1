@@ -55,6 +55,23 @@ Test-Hook $p $onBranch block '$env:PORT=3000; npm run dev'
 Test-Hook $p $onBranch block 'PORT=3000 npm start'
 Test-Hook $p $onBranch block '' 'not json'
 
+$q = 'require-pr-checks.ps1'
+$OutputEncoding = New-Object System.Text.UTF8Encoding($false) # 日本語を、そのままフックに渡す
+$h1 = '## ' + (-join [char[]](0x6587, 0x66F8, 0x306E, 0x78BA, 0x8A8D)) # 文書の確認
+$h2 = '## ' + (-join [char[]](0x5931, 0x6557, 0x306E, 0x5834, 0x9762)) # 失敗の場面
+$full = "Closes #1`n$h1`nok`n$h2`nok"
+$bodyPath = Join-Path $base 'body.md'
+[System.IO.File]::WriteAllText($bodyPath, $full)
+Test-Hook $q $onBranch pass "gh pr create --title a --body `"$full`""
+Test-Hook $q $onBranch pass "gh pr create --title a --body-file '$bodyPath'"
+Test-Hook $q $onBranch pass 'gh pr view 1'
+Test-Hook $q $onBranch pass 'git commit -m "gh pr create の話"'
+Test-Hook $q $onBranch block 'gh pr create --title a --body b'
+Test-Hook $q $onBranch block 'gh pr create --fill'
+Test-Hook $q $onBranch block "git push && gh pr create --body `"$h1`""
+Test-Hook $q $onBranch block "gh pr new --body `"$h2`""
+Test-Hook $q $onBranch block '' 'not json'
+
 Remove-Item -LiteralPath $base -Recurse -Force
 "失敗: $script:failed 件"
 if ($script:failed -gt 0) { exit 1 }
