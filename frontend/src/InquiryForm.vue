@@ -3,10 +3,12 @@ import { computed, nextTick, onMounted, ref } from 'vue'
 import { ApiError, MESSAGE_FAILED, registerInquiry, UncertainError, type Inquiry, type Staff } from './api'
 import FollowUpFields from './FollowUpFields.vue'
 import MemoField from './MemoField.vue'
+import { suggest, type Contact } from './suggest'
 import { toHalfWidth } from './text'
 
 // 左上で選んでいる使う人。保存の前に、切り替え忘れに気づけるように、欄に出す
-const props = defineProps<{ receiver?: Staff | null }>()
+// history は、過去の名前と電話番号を呼び出すための、今の一覧
+const props = defineProps<{ receiver?: Staff | null; history?: Inquiry[] }>()
 
 const emit = defineEmits<{
   saved: [inquiry: Inquiry]
@@ -36,6 +38,18 @@ const dirty = computed(() =>
   name.value !== '' || phone.value !== '' || consulting.value || callRequested.value || callMemo.value !== '' || memo.value !== '')
 
 onMounted(() => nameInput.value?.focus())
+
+const typing = ref<'name' | 'phone'>('name') // 最後に打った欄
+const candidates = computed(() => suggest(props.history ?? [], typing.value, { name: name.value, phone: phone.value }))
+const form = ref<HTMLFormElement | null>(null)
+
+/** 候補を押したら、名前と電話番号を入れて、次の欄へ。名前の無い記録を選んだ時は、打った名前を残す。 */
+function pickContact(contact: Contact) {
+  if (contact.name) name.value = contact.name
+  phone.value = contact.phone
+  typing.value = 'phone'
+  void nextTick(() => form.value?.querySelector<HTMLElement>('[name="consulting"]')?.focus())
+}
 
 /** 電話番号は、全角で打っても、半角に直す。 */
 function fixPhone() {
@@ -126,6 +140,7 @@ function cancel() {
 
 <template>
   <form
+    ref="form"
     class="panel"
     novalidate
     autocomplete="off"
@@ -148,6 +163,7 @@ function cancel() {
           v-model="name"
           name="name"
           maxlength="40"
+          @input="typing = 'name'"
         >
       </label>
       <label>
@@ -158,9 +174,28 @@ function cancel() {
           name="phone"
           maxlength="20"
           inputmode="tel"
+          @input="typing = 'phone'"
           @change="fixPhone"
         >
       </label>
+      <!-- 候補が出ても下の欄が動かないように、場所を取っておく -->
+      <div
+        class="candidates"
+        aria-live="polite"
+      >
+        <template v-if="candidates.length">
+          <span class="note">過去の記録から:</span>
+          <button
+            v-for="contact in candidates"
+            :key="`${contact.name}/${contact.phone}`"
+            type="button"
+            data-testid="candidate"
+            @click="pickContact(contact)"
+          >
+            {{ contact.name || '（名前なし）' }}　{{ contact.phone }}
+          </button>
+        </template>
+      </div>
       <FollowUpFields
         v-model:consulting="consulting"
         v-model:call-requested="callRequested"
@@ -229,6 +264,7 @@ function cancel() {
 .receiver { margin: 0 0 10px; }
 .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px 14px; }
 label > span { display: block; margin-bottom: 4px; font-size: 0.85em; color: var(--sub); }
+.candidates { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 42px; }
 .actions { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
 .actions .cancel { margin-left: auto; }
 .discard { margin-top: 12px; padding: 10px 14px; border: 1px solid var(--button-line); border-radius: 12px; background: var(--soft); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
