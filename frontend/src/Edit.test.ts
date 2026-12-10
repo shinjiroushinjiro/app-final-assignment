@@ -212,6 +212,7 @@ describe('画面: 書き足し', () => {
     const lack = (selector: string) => v.element.querySelector(selector)!.classList.contains('lack')
     expect(lack('input[name="budget"]')).toBe(true)
     expect(lack('[data-testid="slot"]')).toBe(true)
+    expect(lack('[data-testid="exact"]')).toBe(true)
     expect(lack('input[name="name"]')).toBe(false)
     const budget = v.input('budget')
     budget.value = '3000円'

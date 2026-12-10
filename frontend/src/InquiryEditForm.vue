@@ -140,7 +140,11 @@ const lacking = computed(() => {
 
 function markLacking() {
   form.value?.querySelectorAll('.lack').forEach((e) => e.classList.remove('lack'))
-  for (const name of lacking.value) form.value?.querySelector(FIELD_OF[name] ?? '[data-none]')?.classList.add('lack')
+  for (const name of lacking.value) {
+    // 受取の時刻は、選ぶボタンと「時刻指定」の両方に付ける
+    const selector = name === '受取の時刻' ? '[data-testid="slot"], [data-testid="exact"]' : FIELD_OF[name]
+    if (selector) form.value?.querySelectorAll(selector).forEach((e) => e.classList.add('lack'))
+  }
 }
 // 配達を選ぶと欄が増えるので、画面を描いた後に付ける
 watch(() => [lacking.value.join(), values.receiveWay], markLacking, { flush: 'post' })
@@ -355,12 +359,14 @@ defineExpose({ requestClose })
           class="received"
         >
           受けた日時: {{ formatReceived(values.receivedAt ?? '') }}
+          <!-- めったに直さないので、文字と同じくらいの小さいボタン -->
           <button
             type="button"
+            class="small"
             data-testid="fix-received"
             @click="fixReceived"
           >
-            直す
+            編集
           </button>
         </p>
       </div>
@@ -462,7 +468,8 @@ defineExpose({ requestClose })
 /* 保存のボタンは真ん中。案内の文は上の行、「やめる」は右 */
 .top { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-bottom: 12px; }
 /* 足りない欄は、薄い黄色の地と枠（欄の部品の中なので :deep） */
-.panel :deep(.lack) { background: #fff8dc; border: 2px solid #e9c64d; }
+/* 2 つ目は、時刻指定で出る入力欄（隣のボタンに印が残っている） */
+.panel :deep(.lack:not([data-cancel])), .panel :deep(input[type="time"]:has(+ .lack)) { background: #fff8dc; border: 2px solid #e9c64d; }
 /* 案内は、欄の見出し（メモなど）と同じ小さい字 */
 .need { align-self: stretch; margin: 0; font-size: 0.85em; color: var(--sub); }
 .bottom { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; }
@@ -470,7 +477,8 @@ defineExpose({ requestClose })
 .bottom .actions { grid-column: 2; }
 .wide { grid-column: 1 / -1; }
 .wide label > span { display: block; margin-bottom: 4px; font-size: 0.85em; color: var(--sub); }
-.received { display: flex; align-items: center; gap: 10px; margin: 0; }
+.received { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 0.85em; color: var(--sub); }
+.received .small { min-height: 0; padding: 0 10px; font-size: 1em; line-height: 1.6; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .bottom { margin-top: 14px; }
 .bottom .cancel { grid-column: 3; justify-self: end; }

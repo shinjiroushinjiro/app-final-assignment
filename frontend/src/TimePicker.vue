@@ -132,6 +132,7 @@ onUnmounted(() => document.removeEventListener('click', onOutside))
         type="button"
         data-testid="exact"
         :aria-pressed="typing || exact"
+        :data-cancel="typing || exact || undefined"
         :title="typing || exact ? '指定した時刻を取り消して、時間帯の選び方に戻る' : '細かい時刻を打つ'"
         @click="toggleExact"
       >
@@ -186,4 +187,6 @@ onUnmounted(() => document.removeEventListener('click', onOutside))
   .slots button { padding: 6px 4px; font-size: 0.9em; }
 }
 button[aria-pressed="true"] { background: var(--main); border-color: var(--main); color: #fff; }
+/* 指定を「やめる」ボタンは、ほかの「やめる」と同じピンク */
+button[data-cancel] { background: #fbdce8; border-color: #e5a3bd; color: var(--text); }
 </style>
