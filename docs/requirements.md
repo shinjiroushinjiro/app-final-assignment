@@ -15,7 +15,7 @@
 | 組み立ての道具 | Gradle | 9.9.3（Wrapper で使う。PC には入れない） | 導入済み（本体と wrapper の jar は公式の検査値と一致） | [一覧](https://gradle.org/releases/)。Java 25 は 9.1.0 以降で動く。2026 年の勧告 11 件は 9.9.2 以上で修正済み。Kotlin プラグインが公式に対応と書く上限（Kotlin 2.4.21 は 9.7.0）を超えるが、**2026-12-09 に実際のビルドとテスト（手元と CI）で動くことを確認した**。Apache 2.0 |
 | 表の管理 | Flyway（`flyway-core`・`flyway-mysql`） | 12.11.0（Spring Boot の管理） | 導入済み | Apache-2.0（GitHub と親 POM で確認）。OSV 0 件。**Flyway は MySQL 9.7 を確認済みとしていない（警告）が、実際に動いた**。最新は 13.13.0。表は SQL のファイル（`backend/src/main/resources/db/migration`）で作る。案を選んだ理由は [第 6 回](quality-review/06-db-foundation.md)。逃げ道: 問題が出たら、まず版の変更。無理なら Liquibase（ライセンスは未確認） |
 | DB への接続 | MariaDB Connector/J | 3.5.11（Spring Boot の管理） | 導入済み | LGPL-2.1 以降（公式の POM）。OSV 0 件。MySQL 9.7 で動作確認済み。MySQL Connector/J（GPLv2 + Universal FOSS Exception）は、LICENSE を付けない方針と合うか不明なので使わない。最新の 4.0.0 は新しい大きな版のため使わない |
-| 画面の道具の土台 | Node.js（LTS） | 26（今の 26.14.0 のまま） | 26.14.0（入っている） | [一覧](https://nodejs.org/en/about/previous-releases)。10・11 月のセキュリティ修正は入っている。**12 月 9 日の修正が予告されている。出たら内容を確認し、更新は承認を得てから**。ライセンスは未確認 |
+| 画面の道具の土台 | Node.js（LTS） | 26.15.0 | 26.15.0（入っている。2026-12-10 に `winget` で更新） | [一覧](https://nodejs.org/en/about/previous-releases)。[2026-12-09 のセキュリティ修正](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases)は 26.15.0 で入る（承認を得て更新し、CI も同じ版）。ライセンスは未確認 |
 | 画面 | Vue / Vite / @vitejs/plugin-vue | 3.5.47 / 8.4.2 / 6.1.1 | 導入済み（`frontend/`。2026-12-09） | [Vue](https://github.com/vuejs/core/releases/latest)、[Vite](https://vite.dev/releases)。MIT。Vite の 2026 年の勧告は、8.4 系が影響範囲に入っていない（修正済みとの明記はない）。Vue の勧告 2 件はサーバー側の描画（SSR）だけで、使わない。Vite の開発サーバーに `--host` を付けない |
 | 画面の言語 | TypeScript / vue-tsc | 6.0.3 / 3.4.1 | 導入済み（vue-tsc での型の確認とビルドが通った） | [最新は 7.0.2](https://github.com/microsoft/TypeScript/releases/latest)だが、typescript-eslint が対応する TypeScript は 6.1.0 未満なので、6.0.3 を使う。TypeScript の勧告は 0 件。Apache-2.0（`package-lock.json` で確認。2026-12-10） |
 | データベース | MySQL（LTS） | 9.7.4.1（自分の PC は Docker の公式イメージ `mysql:9.7.4.1`。`127.0.0.1:3306` だけ） | 導入済み（`docker-compose.yml`。2026-12-09）。イメージの付属品に勧告 45 件、MySQL 本体は 0 件。そのまま使うと決めた（[第 5 回](quality-review/05-mysql-docker.md)） | [LTS は 8.4 と 9.7](https://dev.mysql.com/doc/refman/en/mysql-releases.html)。[RDS は 9.7.4 まで](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/MySQL.Concepts.VersionMgmt.html)。AWS での版は、AWS を作る時に確かめる。タグ `latest` は別の系列なので使わない。Oracle の四半期ごとの修正の案内は読めず、未確認。GPLv2（FOSS の例外つき。イメージの中の文で確認。通信で使うだけで配らない）。無料プランで使えるかは未確認 |
@@ -159,7 +159,7 @@ stateDiagram-v2
   受付中 --> 完了 : 支払い済みで完了
   受付中 --> 未払い : 未払いで完了を押す
   未払い --> 受付中 : 支払いを済みにする
-  相談中 --> 完了 : 相談の返事が済んだ
+  相談中 --> 完了 : 注文の取りやめ（取りやめの印が付く）
   完了 --> [*]
 ```
 図に描いていない動き: 保留・受付中・相談中の記録は「注文の取りやめ」で完了にできる（「取りやめ」の印が付く。未払いは渡し終えているので出さない。2026-12-10）。「完了を取り消す」で戻せる。取りやめた記録は、直しても完了のまま。どの記録も削除できる。相談中や保留からの移り先は、入力の中身で自動で決まる。
