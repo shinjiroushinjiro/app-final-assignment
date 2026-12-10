@@ -119,9 +119,9 @@ function keepEditing() {
   void nextTick(() => (lastInput ?? field('name'))?.focus())
 }
 
-/** 下の一覧から戻る時に呼ぶ。欄の一番上が見える所まで動かして、打ちかけの欄にカーソルを戻す。 */
+/** 下の一覧から戻る時に呼ぶ。画面の一番上まで戻して、打ちかけの欄にカーソルを戻す。 */
 function resume() {
-  form.value?.scrollIntoView?.({ block: 'start' })
+  document.documentElement.scrollTop = 0
   ;(lastInput ?? field('name'))?.focus({ preventScroll: true })
 }
 defineExpose({ resume })
