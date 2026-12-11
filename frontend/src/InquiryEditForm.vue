@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // 書き足し（機能 F-3）。入力欄の並びは、登録と同じ部品（InquiryFields.vue）。
-import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import {
   ApiError, fetchInquiries, GoneError, MESSAGE_FAILED, StaleError, UncertainError, updateInquiry,
   type Inquiry, type InquiryInput, type InquiryStatus,
@@ -71,9 +71,10 @@ function assign<K extends keyof InquiryInput>(key: K, from: InquiryInput) {
   values[key] = from[key]
 }
 
-let initial = valuesOf(props.item) // 開いた時（読み直した時）の内容
+// 開いた時（読み直した時）の内容。入れ替えた時に、書きかけの判定（dirty）もやり直すように ref にする
+const initial = shallowRef(valuesOf(props.item))
 let version = props.item.version
-const values = reactive<InquiryInput>({ ...initial })
+const values = reactive<InquiryInput>({ ...initial.value })
 const model = ref<InquiryInput>(values) // 欄の部品に渡す（中身は values と同じ入れ物）
 const fields = ref<InstanceType<typeof InquiryFields> | null>(null)
 
@@ -98,7 +99,7 @@ let pending: Promise<Inquiry> | null = null
 let lastInput: HTMLElement | null = null
 let afterClose: (() => void) | null = null // 閉じた後にすること（別の欄を開くなど）
 
-const dirty = computed(() => KEYS.some((key) => values[key] !== initial[key]))
+const dirty = computed(() => KEYS.some((key) => values[key] !== initial.value[key]))
 const missing = computed(() => missingFields(values))
 const status = ref(props.item.status)
 const cancelled = ref(props.item.cancelled)
@@ -188,7 +189,7 @@ async function submit(consult: boolean) {
   changed.value = []
   try {
     // 受けた日時は、直した時だけ送る（送らなければ、秒まで元のまま）
-    const receivedAt = values.receivedAt === initial.receivedAt ? undefined : values.receivedAt
+    const receivedAt = values.receivedAt === initial.value.receivedAt ?undefined : values.receivedAt
     // 相談かどうかは、送る中身にだけ入れる（欄の値を変えると、失敗した後に書きかけの扱いになる）
     pending = updateInquiry(props.item.id, version, { ...values, consulting: consult, receivedAt })
     emit('saved', await pending)
@@ -212,7 +213,8 @@ async function submit(consult: boolean) {
 
 /** 最新の内容を読む。自分が直した欄は残し、直していない欄は最新にする。 */
 async function reload() {
-  if (reloading.value) return
+  // 保存の返事を待つ間は読まない（版の番号と内容の入れ替えが重ならないように）
+  if (saving.value || reloading.value) return
   reloading.value = true
   message.value = ''
   try {
@@ -226,10 +228,10 @@ async function reload() {
     const now = valuesOf(latest)
     const conflicts: string[] = []
     for (const key of KEYS) {
-      if (values[key] === initial[key]) assign(key, now)
-      else if (now[key] !== initial[key] && now[key] !== values[key]) conflicts.push(`${LABELS[key]}（保存されていた内容: ${shown(key, now[key])}）`)
+      if (values[key] === initial.value[key]) assign(key, now)
+      else if (now[key] !== initial.value[key] &&now[key] !== values[key]) conflicts.push(`${LABELS[key]}（保存されていた内容: ${shown(key, now[key])}）`)
     }
-    initial = now
+    initial.value = now
     version = latest.version
     status.value = latest.status
     cancelled.value = latest.cancelled
@@ -356,7 +358,7 @@ defineExpose({ requestClose })
       type="button"
       class="reload-top"
       data-testid="reload-top"
-      :disabled="reloading"
+      :disabled="saving || reloading"
       @click="reload"
     >
       {{ reloading ? '読み込み中…' : '最新の内容を読み込む' }}
@@ -419,7 +421,7 @@ defineExpose({ requestClose })
       v-if="needReload"
       type="button"
       data-testid="reload"
-      :disabled="reloading"
+      :disabled="saving || reloading"
       @click="reload"
     >
       {{ reloading ? '読み込み中…' : '最新の内容を読み込む' }}
