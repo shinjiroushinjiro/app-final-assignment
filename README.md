@@ -2,13 +2,13 @@
 
 AI（Claude Code）と一緒に作る、講義の最終課題です。花屋もお客様も架空です。
 
-## 技術スタック（AWS はこれから）
+## 技術スタック
 | 部分 | 使うもの | 役割 |
 |---|---|---|
 | 画面 | **Vue**（初めて） + Vite（TypeScript） | ブラウザーで操作する部分 |
 | 裏側 | **Kotlin**（初めて） + Spring Boot（Java 25） | 内容を確かめて保存する部分。ログイン（Spring Security） |
 | データベース | **MySQL**（初めて） | 問い合わせをしまう場所 |
-| 置き場所（予定） | AWS（EC2・RDS、Terraform で作る） | SSH の通り道で、自分の PC から開く |
+| 置き場所 | AWS（EC2・RDS、Terraform で作る。確かめた後に削除） | SSH の通り道で、自分の PC から開く |
 
 ### 今回、新しく使った技術
 課題の条件（使ったことのない言語などを使う）として、これまでの学習アプリ（React・Java・PostgreSQL）から変えました。
@@ -49,7 +49,7 @@ AI（Claude Code）と一緒に作る、講義の最終課題です。花屋も�
 | ログインと使う人 | 店長のログイン（12 時間で切れる）。使う人を切り替えて、受けた人を残す |
 | スマホの幅 | 見るだけ |
 
-## 構成図（AWS。これから作る）
+## 構成図（AWS。2026-12-11 に作って動かし、削除した）
 ```mermaid
 flowchart LR
   pc["自分の PC の<br/>ブラウザー"] -- "SSH の通り道<br/>（自分の IP だけ）" --> ec2
@@ -64,7 +64,7 @@ flowchart LR
 - **作る**: Claude Code、Git と GitHub（Issue・PR）
 - **組み立てる・確かめる**: Gradle、npm、JUnit、Vitest、ESLint、GitHub Actions（CI）、Dependabot
 - **動かす**: Docker（手元の MySQL）、Flyway（表の作成）
-- **AWS（予定）**: Terraform、AWS CLI
+- **AWS**: Terraform、AWS CLI
 
 ## 作成計画
 | 段階 | 中身 | 状態 |
@@ -73,7 +73,7 @@ flowchart LR
 | 2. 最初の 1 本 | 道具と CI の準備、電話番号の登録と一覧 | 済み |
 | 3. 機能を足す | 状態、支払いと配達、ログイン、相談中、タブ、スマホの幅 | 済み |
 | 4. 仕上げ | 触って直す、品質と安全の確認、README | 画像と動画が残り |
-| 5. AWS | 料金と設計 → 予行演習 → 作る → 写真と動画 → 削除 | 作る前 |
+| 5. AWS | 料金と設計 → 予行演習 → 作る → 確かめる → 削除 | 済み（写真は撮っていない） |
 
 機能は 1 つずつ、Issue → 枝 → PR → CI → マージの順に作りました。くわしくは [作成計画](docs/plan.md)。
 

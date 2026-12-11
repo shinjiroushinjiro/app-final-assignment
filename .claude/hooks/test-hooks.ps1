@@ -12,7 +12,8 @@ $script:failed = 0
 function Test-Hook($Hook, $Dir, $Want, $Command, $RawInput) {
     $json = if ($RawInput) { $RawInput } else { @{ tool_input = @{ command = $Command }; cwd = $Dir } | ConvertTo-Json -Compress }
     $ErrorActionPreference = 'SilentlyContinue'
-    $json | powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot $Hook) 2>$null | Out-Null
+    $hookDir = if ($script:hookDir) { $script:hookDir } else { $PSScriptRoot }
+    $json | powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $hookDir $Hook) 2>$null | Out-Null
     $got = switch ($LASTEXITCODE) { 0 { 'pass' } 2 { 'block' } default { "error($LASTEXITCODE)" } }
     $mark = 'OK'
     if ($got -ne $Want) { $mark = 'NG'; $script:failed++ }
@@ -73,6 +74,31 @@ Test-Hook $q $onBranch block 'gh pr create --fill'
 Test-Hook $q $onBranch block "git push && gh pr create --body `"$h1`""
 Test-Hook $q $onBranch block "gh pr new --body `"$h2`""
 Test-Hook $q $onBranch block '' 'not json'
+
+# terraform apply の前の「以前の手順との違い」。一時フォルダに写しを置いて、設計書を差し替えて試す
+$a = 'require-aws-diff.ps1'
+$copy = Join-Path $base 'aws'
+$script:hookDir = Join-Path $copy '.claude\hooks'
+New-Item -ItemType Directory -Path $script:hookDir, (Join-Path $copy 'docs') | Out-Null
+Copy-Item (Join-Path $PSScriptRoot $a), (Join-Path $PSScriptRoot 'split-command.ps1') $script:hookDir
+$design = Join-Path $copy 'docs\aws-design.md'
+$title = '## ' + (-join [char[]](0x4EE5, 0x524D, 0x306E, 0x624B, 0x9806, 0x3068, 0x306E, 0x9055, 0x3044)) # 以前の手順との違い
+$today = Get-Date -Format 'yyyy-MM-dd'
+Test-Hook $a $onBranch block 'terraform apply tfplan'   # 設計書が無い
+[System.IO.File]::WriteAllText($design, "$title (2000-01-01)`n| a |`n")
+Test-Hook $a $onBranch block 'terraform apply tfplan'   # 古い日付
+[System.IO.File]::WriteAllText($design, "$title ($today)`n## x`n| a |`n")
+Test-Hook $a $onBranch block 'terraform apply tfplan'   # 表が無い
+Test-Hook $a $onBranch block 'cd terraform && terraform -chdir=x apply -input=false tfplan'
+Test-Hook $a $onBranch pass 'terraform destroy'
+Test-Hook $a $onBranch pass 'terraform apply -destroy'
+Test-Hook $a $onBranch pass 'terraform apply destroy.tfplan'
+Test-Hook $a $onBranch pass 'terraform plan -out=tfplan'
+Test-Hook $a $onBranch pass 'git commit -m "terraform apply の話"'
+[System.IO.File]::WriteAllText($design, "$title ($today)`n`n| a |`n")
+Test-Hook $a $onBranch pass 'terraform apply tfplan'
+Test-Hook $a $onBranch block '' 'not json'
+$script:hookDir = $null
 
 Remove-Item -LiteralPath $base -Recurse -Force
 "失敗: $script:failed 件"

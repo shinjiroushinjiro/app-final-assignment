@@ -253,13 +253,13 @@ app-final-assignment/
 ├── db/sample-data.sql  （画面を試す・写真を撮るための架空の見本。入れると今の問い合わせは消える）
 ├── docker-compose.yml  （自分の PC 用の MySQL）
 ├── .env.example    （.env の見本。ダミー値だけ）
-├── deploy/         （予定: サーバーに置くための設定）
-└── terraform/      （予定: AWS に作る設計図）
+├── deploy/         （サーバーに置くための設定）
+└── terraform/      （AWS に作る設計図）
 ```
 
 自分の PC で動かす時の番号（どれも `127.0.0.1` だけで待ち受ける）: 画面 5173、裏側 8080、MySQL 3306。MySQL は Docker（`mysql:9.7.4.1`）で動かす。
 
-## 11. インフラ構成図（予定。2026-12-11 にサーバーまで試して削除した。今は AWS に無い）
+## 11. インフラ構成図（2026-12-11 にこの形で作って動かし、削除した。今は AWS に無い）
 
 ```mermaid
 flowchart TB
