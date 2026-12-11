@@ -363,7 +363,7 @@ function statusOf(status: InquiryStatus) {
                     :disabled="item.id === editingId || item.id === busyId"
                     @click="emit('status', item, 'complete')"
                   >
-                    {{ item.id === busyId ? '保存中…' : item.paid ? '完了' : '完了（未支払い）' }}
+                    {{ item.id === busyId ? '保存中…' : item.paid ? '完了' : '完了（未払い）' }}
                   </button>
                   <!-- 登録の欄を開いている間は、編集の代わりに、そこへ戻るボタンを出す -->
                   <button

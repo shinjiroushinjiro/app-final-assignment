@@ -306,7 +306,7 @@ describe('画面: 書き足し', () => {
 
   it('受付中は、支払いで完了ボタンの言葉が変わる。押すと版の番号を送り、返事の状態になる', async () => {
     const v = await openList(record(accepted), json(record({ ...accepted, status: 'UNPAID', version: 2 })))
-    expect(v.text('complete').trim()).toBe('完了（未支払い）')
+    expect(v.text('complete').trim()).toBe('完了（未払い）')
     v.click('complete')
     await v.shown('unpaid-note')
     expect(v.requests()[1]).toEqual({ url: '/api/inquiries/1/complete', method: 'POST', body: { version: 1 } })

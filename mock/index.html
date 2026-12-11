@@ -362,7 +362,7 @@ function detailOf(r, state) {
     if (r.consult && !r.callback) {
       actions.append(button("完了（相談の返事が済んだ）", () => finish(r), "primary"));
     } else if (state === "accept" || state === "unpaid") {
-      actions.append(button(r.paid ? "完了" : "完了（未支払い）", () => {
+      actions.append(button(r.paid ? "完了" : "完了（未払い）", () => {
         if (r.paid) return finish(r);
         r.handed = true;
         render();
