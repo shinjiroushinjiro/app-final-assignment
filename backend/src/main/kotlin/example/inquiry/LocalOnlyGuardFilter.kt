@@ -12,7 +12,8 @@ import org.springframework.web.filter.OncePerRequestFilter
  * 外のサイトからの呼び出しを断る門番。
  * - 宛先（Host）が 127.0.0.1・localhost 以外なら断る（DNS リバインディングへの備え）。
  * - 書き込み（GET・HEAD・OPTIONS 以外）は、呼び出し元（Origin）が、許した画面のものか確かめる。
- *   Origin が無い書き込みも断る（ブラウザーは書き込みに必ず付ける）。
+ *   Origin が無い書き込みも断る。このアプリは、許したブラウザーの画面からの書き込みだけを受け付ける。
+ *   GET などは Origin を確かめないので、GET の窓口ではデータを変えない。
  * 断る時の返事は、理由などの情報を含めない。
  */
 @Component
