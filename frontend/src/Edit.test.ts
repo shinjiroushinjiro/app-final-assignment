@@ -404,6 +404,33 @@ describe('画面: 書き足し', () => {
     expect(v.text('row')).toContain('保留')
   })
 
+  it('一度「やめる」を押して続けた後でも、保存されていれば、書きかけにしない', async () => {
+    const stored = record({ budget: '3000円', version: 2 })
+    const v = await openEdit(record(), new Error('timeout'), json([stored]))
+    type(v.input('budget'), '3000円')
+    v.click('cancel')
+    await v.shown('keep')
+    v.click('keep')
+    v.click('submit')
+    await v.shown('reload')
+    v.click('reload')
+    await vi.waitFor(() => expect(v.text('form-error')).toContain('保存されていました'))
+    v.click('cancel')
+    await v.closed()
+  })
+
+  it('もう一度保存している間は、「最新の内容を読み込む」を押せない', async () => {
+    const v = await openEdit(record(), json({ message: 'ほかで変更されています。読み直してください' }, 409),
+      new Promise<Response>(() => {}))
+    type(v.input('budget'), '3000円')
+    v.click('submit')
+    await v.shown('reload')
+    v.click('submit')
+    await nextTick()
+    expect(v.get('[data-testid="reload"]').disabled).toBe(true)
+    expect(v.get('[data-testid="reload-top"]').disabled).toBe(true)
+  })
+
   it('読み込みも失敗したら、理由を出し、もう一度読み込める', async () => {
     const v = await openEdit(record(), new Error('timeout'), new Error('still'), json([record()]))
     type(v.input('budget'), '3000円')
