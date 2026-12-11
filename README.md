@@ -60,11 +60,11 @@ flowchart LR
     sm["Secrets Manager<br/>DB の管理者のパスワード"] -.- rds
   end
 ```
-料金と手順は [AWS の設計と手順](docs/aws-design.md)。裏側の言語は、課題の条件で、これまでと違う Kotlin にしました。
+料金と手順は [AWS の設計と手順](docs/aws-design.md)。
 
 ## 使った道具
 - **作る**: Claude Code、Git と GitHub（Issue・PR）
-- **組み立てる・確かめる**: Gradle 9.9.3、Node.js 26.15.0（npm）、JUnit 6.1.3、Vitest 5.1.2、ESLint 10.16.0、GitHub Actions（CI）、Dependabot
+- **組み立てる・確かめる**: Gradle 9.9.3、Node.js 26.15.0（npm）、JUnit 6.1.3、Vitest 5.1.2、ESLint 10.16.0、GitHub Actions（CI）、Dependabot（画面と CI の部品の知らせ。裏側の部品は手で照合）
 - **動かす**: Docker 29.8.1（手元の MySQL）、Flyway 12.11.0（表の作成）
 - **AWS**: Terraform 1.17.2（AWS の部品 6.75.0）、AWS CLI
 
