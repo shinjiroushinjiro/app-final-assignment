@@ -60,7 +60,7 @@ https://github.com/user-attachments/assets/8c8a860f-4cd9-41f1-b761-4d633c6b3ec6
 |---|---|---|---|---|---|
 | **Kotlin**（言語） | シンプルな新しい言語で、これまでの経験を生かして早く作れるため。Spring Boot と組み合わせて、ログインの部品も使える。メモリの面も問題ないと判断した（使用量は測っていない） | Java と同じ土台（JVM）で動き、Java の部品が使える | [Expedia、DoorDash など](https://kotlinlang.org/case-studies/)のサーバー側 | 短く書ける。「空かもしれない値」を、動かす前に見つけられる | Java より日本語の資料が少ない。道具が新しい版に追いつくのを待つことがある |
 | **Vue**（画面の枠組み） | 講師から新しい技術を使う指定があり、初めての Vue に挑戦したため | 見た目・動き・色を、1 つのファイルにまとめて書く | [GitLab](https://docs.gitlab.com/development/fe_guide/) | 入力欄と値をつなぐ書き方（`v-model`）が簡単で、入力の多い画面に向く | React と比べると、部品や求人の情報が少ない |
-| **MySQL**（データベース） | 講師の指定のため | 広く使われている表の形のデータベース | [Facebook、GitHub、Booking.com など](https://www.mysql.com/customers/) | 資料が多い。AWS の RDS で使える | PostgreSQL と比べると、高度な機能は少なめ。新しい版は、周りの道具の確認が遅れることがある |
+| **MySQL**（データベース） | 講師の指定のため。使うことで、特徴や名前などを知れたことが一番だった | 広く使われている表の形のデータベース | [Facebook、GitHub、Booking.com など](https://www.mysql.com/customers/) | 資料が多い。AWS の RDS で使える | PostgreSQL と比べると、高度な機能は少なめ。新しい版は、周りの道具の確認が遅れることがある |
 
 ## 構成図（AWS。2026-12-11 に作って動かし、削除した）
 ```mermaid
